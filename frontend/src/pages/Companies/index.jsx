@@ -1,0 +1,252 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
+import {
+  Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Grid, IconButton, MenuItem, Switch,
+  Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Tooltip
+} from "@mui/material";
+import Add from "@mui/icons-material/Add";
+import Edit from "@mui/icons-material/EditOutlined";
+import Delete from "@mui/icons-material/DeleteOutline";
+import Receipt from "@mui/icons-material/ReceiptLongOutlined";
+import { Page, Section, SearchField } from "../../components/Page";
+import ConfirmationModal from "../../components/ConfirmationModal";
+import api from "../../services/api";
+import toastError from "../../errors/toastError";
+import useDebounce from "../../hooks/useDebounce";
+import { dateTime, money } from "../../utils/format";
+
+const RECURRENCES = ["monthly", "bimonthly", "quarterly", "semester", "yearly"];
+const FLAGS = ["useWhatsapp", "useFacebook", "useInstagram", "useCampaigns", "useSchedules", "useInternalChat", "useExternalApi", "useKanban", "useOpenAi", "useIntegrations"];
+
+const PlanDialog = ({ open, onClose, plan }) => {
+  const { t } = useTranslation();
+  const [form, setForm] = useState({
+    name: "", users: 5, connections: 1, queues: 3, value: 0, recurrence: "monthly", trial: false, trialDays: 7, isPublic: true,
+    ...Object.fromEntries(FLAGS.map(f => [f, true])), ...plan
+  });
+  const set = key => e => setForm(f => ({ ...f, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const save = async () => {
+    try {
+      if (plan?.id) await api.put(`/plans/${plan.id}`, form);
+      else await api.post("/plans", form);
+      onClose();
+    } catch (err) {
+      toastError(err);
+    }
+  };
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>{plan?.id ? "Editar plano" : "Novo plano"}</DialogTitle>
+      <DialogContent>
+        <Grid container spacing={2} sx={{ mt: 0 }}>
+          <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("plans.form.name")} value={form.name} onChange={set("name")} /></Grid>
+          <Grid item xs={6} sm={3}><TextField fullWidth size="small" type="number" label={`${t("plans.form.money")}`} value={form.value} onChange={set("value")} /></Grid>
+          <Grid item xs={6} sm={3}>
+            <TextField fullWidth select size="small" label={t("compaies.table.recurrence")} value={form.recurrence} onChange={set("recurrence")}>
+              {RECURRENCES.map(r => <MenuItem key={r} value={r}>{t(`compaies.table.${r}`)}</MenuItem>)}
+            </TextField>
+          </Grid>
+          <Grid item xs={4}><TextField fullWidth size="small" type="number" label={t("plans.form.users")} value={form.users} onChange={set("users")} /></Grid>
+          <Grid item xs={4}><TextField fullWidth size="small" type="number" label={t("plans.form.connections")} value={form.connections} onChange={set("connections")} /></Grid>
+          <Grid item xs={4}><TextField fullWidth size="small" type="number" label={t("compaies.table.numberQueues")} value={form.queues} onChange={set("queues")} /></Grid>
+          <Grid item xs={12} sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
+            <FormControlLabel control={<Switch checked={form.isPublic} onChange={set("isPublic")} />} label={t("plans.form.public")} />
+            <FormControlLabel control={<Switch checked={form.trial} onChange={set("trial")} />} label={t("plans.form.trial")} />
+            {form.trial && <TextField size="small" type="number" label={t("plans.form.trialDays")} value={form.trialDays} onChange={set("trialDays")} sx={{ width: 120 }} />}
+          </Grid>
+          {FLAGS.map(flag => (
+            <Grid item xs={6} sm={4} key={flag}>
+              <FormControlLabel control={<Switch size="small" checked={Boolean(form[flag])} onChange={set(flag)} />} label={t(`compaies.table.${flag}`, flag.replace("use", ""))} />
+            </Grid>
+          ))}
+        </Grid>
+      </DialogContent>
+      <DialogActions>
+        <Button color="inherit" onClick={onClose}>{t("plans.form.clear")}</Button>
+        <Button variant="contained" onClick={save} disabled={!form.name}>{t("plans.form.save")}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
+
+const CompanyDialog = ({ open, onClose, company, plans }) => {
+  const { t } = useTranslation();
+  const [form, setForm] = useState({
+    name: "", email: "", password: "", phone: "", document: "", planId: plans[0]?.id ?? "", dueDate: "", recurrence: "monthly", status: true,
+    ...company, password: ""
+  });
+  const set = key => e => setForm(f => ({ ...f, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const save = async () => {
+    try {
+      const payload = { ...form, dueDate: form.dueDate || null };
+      if (company?.id) {
+        delete payload.password;
+        await api.put(`/companies/${company.id}`, payload);
+      } else {
+        await api.post("/companies", payload);
+      }
+      toast.success(t("companyModal.success"));
+      onClose();
+    } catch (err) {
+      toastError(err);
+    }
+  };
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>{company?.id ? t("companyModal.title.edit") : t("companyModal.title.add")}</DialogTitle>
+      <DialogContent>
+        <Grid container spacing={2} sx={{ mt: 0 }}>
+          <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("companyModal.form.name")} value={form.name} onChange={set("name")} /></Grid>
+          <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("companyModal.form.email")} value={form.email} onChange={set("email")} disabled={Boolean(company?.id)} /></Grid>
+          {!company?.id && <Grid item xs={12} sm={6}><TextField fullWidth size="small" type="password" label={t("companyModal.form.passwordDefault")} value={form.password} onChange={set("password")} helperText="Senha do usuário admin da empresa (mín. 6)" /></Grid>}
+          <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("compaies.table.phone")} value={form.phone ?? ""} onChange={set("phone")} /></Grid>
+          <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("compaies.table.document")} value={form.document ?? ""} onChange={set("document")} /></Grid>
+          <Grid item xs={12} sm={6}>
+            <TextField fullWidth select size="small" label={t("compaies.table.plan")} value={form.planId ?? ""} onChange={set("planId")}>
+              {plans.map(p => <MenuItem key={p.id} value={p.id}>{p.name} — {money(p.value)}</MenuItem>)}
+            </TextField>
+          </Grid>
+          <Grid item xs={6} sm={3}><TextField fullWidth size="small" type="date" label={t("compaies.table.dueDate")} value={form.dueDate ?? ""} onChange={set("dueDate")} InputLabelProps={{ shrink: true }} /></Grid>
+          <Grid item xs={6} sm={3}>
+            <TextField fullWidth select size="small" label={t("compaies.table.recurrence")} value={form.recurrence} onChange={set("recurrence")}>
+              {RECURRENCES.map(r => <MenuItem key={r} value={r}>{t(`compaies.table.${r}`)}</MenuItem>)}
+            </TextField>
+          </Grid>
+          <Grid item xs={12}><FormControlLabel control={<Switch checked={Boolean(form.status)} onChange={set("status")} />} label={t("compaies.table.active")} /></Grid>
+        </Grid>
+      </DialogContent>
+      <DialogActions>
+        <Button color="inherit" onClick={onClose}>{t("companyModal.buttons.cancel")}</Button>
+        <Button variant="contained" onClick={save} disabled={!form.name || !form.email}>{company?.id ? t("companyModal.buttons.okEdit") : t("companyModal.buttons.okAdd")}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
+
+// Super admin: empresas (tenants) e planos
+const Companies = () => {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState("companies");
+  const [companies, setCompanies] = useState([]);
+  const [plans, setPlans] = useState([]);
+  const [search, setSearch] = useState("");
+  const [modal, setModal] = useState(null);
+  const debounced = useDebounce(search);
+
+  const load = useCallback(() => {
+    api.get("/companies/list", { params: { searchParam: debounced } }).then(({ data }) => setCompanies(data)).catch(toastError);
+    api.get("/plans/all").then(({ data }) => setPlans(data)).catch(toastError);
+  }, [debounced]);
+  useEffect(load, [load]);
+
+  const run = async (fn, msg) => {
+    try {
+      await fn();
+      if (msg) toast.success(msg);
+      load();
+    } catch (err) {
+      toastError(err);
+    }
+  };
+
+  return (
+    <Page
+      title={t("compaies.title")}
+      count={tab === "companies" ? companies.length : plans.length}
+      actions={
+        <>
+          {tab === "companies" && <SearchField value={search} onChange={setSearch} placeholder={t("pages.common.search")} />}
+          <Button variant="contained" startIcon={<Add />} onClick={() => setModal({ type: tab === "companies" ? "company" : "plan" })}>
+            {tab === "companies" ? t("compaies.buttons.add") : "Novo plano"}
+          </Button>
+        </>
+      }
+    >
+      <Section>
+        <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ px: 2, borderBottom: 1, borderColor: "divider" }}>
+          <Tab value="companies" label={t("settings.tabs.companies")} />
+          <Tab value="plans" label={t("settings.tabs.plans")} />
+        </Tabs>
+        <Box sx={{ overflowX: "auto" }}>
+          {tab === "companies" ? (
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  {["ID", "name", "email", "phone", "plan", "value", "status", "dueDate", "recurrence", "lastLogin", "createdAt"].map(k => (
+                    <TableCell key={k}>{k === "ID" ? "ID" : t(`compaies.table.${k}`)}</TableCell>
+                  ))}
+                  <TableCell align="right">{t("compaies.table.actions")}</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {companies.map(c => (
+                  <TableRow key={c.id} hover>
+                    <TableCell>{c.id}</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>{c.name}</TableCell>
+                    <TableCell>{c.email}</TableCell>
+                    <TableCell>{c.phone || "-"}</TableCell>
+                    <TableCell>{c.plan?.name ?? "-"}</TableCell>
+                    <TableCell>{money(c.plan?.value)}</TableCell>
+                    <TableCell><Chip size="small" color={c.status ? "success" : "default"} label={c.status ? t("compaies.table.yes") : t("compaies.table.no")} /></TableCell>
+                    <TableCell>{c.dueDate ? new Date(`${c.dueDate}T12:00:00`).toLocaleDateString("pt-BR") : "-"}</TableCell>
+                    <TableCell>{t(`compaies.table.${c.recurrence}`, c.recurrence)}</TableCell>
+                    <TableCell>{c.lastLogin ? dateTime(c.lastLogin) : "-"}</TableCell>
+                    <TableCell>{dateTime(c.createdAt)}</TableCell>
+                    <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                      <Tooltip title={t("compaies.table.generateInvoice")}><IconButton size="small" onClick={() => run(() => api.post(`/companies/${c.id}/generate-invoice`), "Fatura gerada")} aria-label={t("compaies.table.generateInvoice")}><Receipt fontSize="small" /></IconButton></Tooltip>
+                      <Tooltip title={t("pages.common.edit")}><IconButton size="small" onClick={() => setModal({ type: "company", company: c })} aria-label={t("pages.common.edit")}><Edit fontSize="small" /></IconButton></Tooltip>
+                      {c.id !== 1 && <Tooltip title={t("pages.common.delete")}><IconButton size="small" onClick={() => setModal({ type: "deleteCompany", company: c })} aria-label={t("pages.common.delete")}><Delete fontSize="small" /></IconButton></Tooltip>}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>{t("plans.form.name")}</TableCell>
+                  <TableCell>{t("plans.form.users")}</TableCell>
+                  <TableCell>{t("plans.form.connections")}</TableCell>
+                  <TableCell>{t("compaies.table.numberQueues")}</TableCell>
+                  <TableCell>{t("compaies.table.value")}</TableCell>
+                  <TableCell>{t("plans.form.public")}</TableCell>
+                  <TableCell>{t("plans.form.trial")}</TableCell>
+                  <TableCell align="right">{t("compaies.table.actions")}</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {plans.map(p => (
+                  <TableRow key={p.id} hover>
+                    <TableCell sx={{ fontWeight: 600 }}>{p.name}</TableCell>
+                    <TableCell>{p.users}</TableCell>
+                    <TableCell>{p.connections}</TableCell>
+                    <TableCell>{p.queues}</TableCell>
+                    <TableCell>{money(p.value)}</TableCell>
+                    <TableCell>{p.isPublic ? t("plans.form.yes") : t("plans.form.no")}</TableCell>
+                    <TableCell>{p.trial ? `${p.trialDays} dias` : t("plans.form.no")}</TableCell>
+                    <TableCell align="right">
+                      <IconButton size="small" onClick={() => setModal({ type: "plan", plan: p })} aria-label={t("pages.common.edit")}><Edit fontSize="small" /></IconButton>
+                      <IconButton size="small" onClick={() => setModal({ type: "deletePlan", plan: p })} aria-label={t("pages.common.delete")}><Delete fontSize="small" /></IconButton>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Box>
+      </Section>
+      {modal?.type === "company" && <CompanyDialog open company={modal.company} plans={plans} onClose={() => { setModal(null); load(); }} />}
+      {modal?.type === "plan" && <PlanDialog open plan={modal.plan} onClose={() => { setModal(null); load(); }} />}
+      <ConfirmationModal open={modal?.type === "deleteCompany"} onClose={() => setModal(null)} color="error" title={t("compaies.confirmationModal.deleteTitle")} onConfirm={() => run(() => api.delete(`/companies/${modal.company.id}`), t("compaies.toasts.deleted"))}>
+        {t("compaies.confirmationModal.deleteMessage")}
+      </ConfirmationModal>
+      <ConfirmationModal open={modal?.type === "deletePlan"} onClose={() => setModal(null)} color="error" title={t("plans.form.delete")} onConfirm={() => run(() => api.delete(`/plans/${modal.plan.id}`))}>
+        {t("connections.confirmationModal.deleteMessage")}
+      </ConfirmationModal>
+    </Page>
+  );
+};
+
+export default Companies;

@@ -1,0 +1,72 @@
+# ConnexaChat — Help Desk via WhatsApp
+
+Reimplementação do ConnexaChat a partir do mapeamento de engenharia reversa em
+[connexachat-engenharia-reversa.md](connexachat-engenharia-reversa.md). A stack, as rotas, os eventos de
+socket, o modelo de dados e os textos da interface seguem o documento.
+
+| Parte | Tecnologia |
+|---|---|
+| Backend (`backend/`) | Node.js + Express 5 + TypeScript, Sequelize + PostgreSQL, Bull + Redis, Socket.IO (namespace por empresa), Baileys v7 (WhatsApp QR / código de pareamento), Meta Cloud API (WhatsApp Oficial) |
+| Frontend (`frontend/`) | React 18 + Material-UI + react-router v5 + i18next (textos pt-BR extraídos do Apêndice A), Formik/Yup, Recharts, socket.io-client |
+
+## Como rodar (Windows, ambiente local)
+
+O PostgreSQL 17 e o Redis foram instalados em modo portátil em `%LOCALAPPDATA%\ConexaDeps`
+(sem serviço do Windows). O PostgreSQL usa a **porta 5433** porque a 5432 já está ocupada pelo serviço
+`postgresql-13.4-Intelidata`.
+
+```powershell
+# 1. Ligar banco e Redis (a cada reinício do PC)
+powershell -ExecutionPolicy Bypass -File scripts\start-deps.ps1
+
+# 2. Backend (porta 8080) — cria as tabelas e o super admin na primeira execução
+cd backend
+npm run dev
+
+# 3. Frontend (porta 3000), em outro terminal
+cd frontend
+npm run dev
+```
+
+Acesse http://localhost:3000. O login inicial do super admin está em `backend/.env`
+(`ADMIN_EMAIL` / `ADMIN_PASSWORD`). Para desligar banco e Redis: `scripts\stop-deps.ps1`.
+
+## Conectar o WhatsApp
+
+1. **Conexões › Nova Conexão › WhatsApp (QR Code)**, preencha o nome e as filas e salve.
+2. O QR Code abre automaticamente. Leia em *WhatsApp › Dispositivos conectados › Conectar dispositivo*,
+   ou use a aba **Conectar com número** para gerar um código de pareamento.
+3. Para a **API Oficial**, escolha *WhatsApp API Oficial*, informe `phone_number_id`, `waba_id` e o token,
+   e cadastre no Meta for Developers a URL de webhook exibida no modal (`/webhook/oficial/<token>`).
+
+## O que está implementado
+
+- **Multiempresa**: empresas, planos (limites e recursos por plano), cadastro com validação de CNPJ/CPF,
+  faturas e bloqueio por vencimento (`/financeiro-aberto`), informativos do super admin.
+- **Usuários e permissões**: perfis admin/supervisor/user e todas as permissões do `userModal`.
+- **Conexões**: Baileys (QR e pairing code, reconexão automática), API Oficial (envio e webhook),
+  card com Enviadas, Recebidas, Health Score, Latência e Última Sinc., Transferir Tickets e Reiniciar Conexões.
+- **Atendimentos**: abas Atendendo / Aguardando / Grupos e Resolvidos, filtros (filas, tags, usuários, conexões,
+  não lidas), busca no conteúdo das mensagens, aceitar, transferir (com observação interna), devolver à fila,
+  resolver com/sem despedida, avaliação NPS (0–10), motivos de finalização, reabrir, logs do ticket,
+  observações, valor de prospecção/venda (CRM) e tags.
+- **Mensagens**: texto, mídia, áudio gravado (MP3), emoji, responder (citação), editar, apagar, reagir,
+  encaminhar, assinatura do atendente, mensagem privada, respostas rápidas com `/`, variáveis
+  (`{{name}}`, `{{protocol}}`…), recibos de entrega/leitura e recusa automática de ligações.
+- **Filas & Chatbot**: saudação, menu de filas, árvore de opções (texto, atendente, fila; `#` volta),
+  horário de expediente por conexão ou por fila, férias coletivas, posição na fila, atendente aleatório,
+  LGPD (consentimento), carteiras.
+- **Rotinas (Bull/Redis)**: agendamentos com recorrência, encerramento por inatividade, mensagem de
+  inatividade, expiração do NPS e redirecionamento automático para fila.
+- **Telas**: Dashboard (KPIs, volume de 7 dias, tickets por fila, NPS, atendentes, exportar Excel),
+  Contatos (importar/exportar Excel, bloquear, campos extras), Tags, Kanban (lanes por tag, arrastar e soltar),
+  Agendamentos (calendário), Chat Interno, Painel em tempo real, Relatório de Atendimentos (com exportação),
+  Carteiras, Configurações (Opções, Mensagens, Motivos, LGPD, Whitelabel), API externa
+  (`POST /api/messages/send`), Ajuda.
+
+## Ainda não implementado (próximas fases do roteiro §10)
+
+Campanhas e listas de contatos, Flow Builder, integrações de fila (Typebot, n8n, Dialogflow, Webhook,
+OpenAI/Gemini), Talk.Ai, base de conhecimento, Facebook/Instagram/Telegram, Floup, ERP AI, aniversários,
+histórico de chamadas, listas de arquivos, gerenciador de templates WABA (a API já sincroniza a lista),
+Web Push e traduções completas en/es/ar (hoje usam o texto em português).

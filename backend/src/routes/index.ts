@@ -17,6 +17,7 @@ import apiRoutes from "./apiRoutes.js";
 import oficialWebhookRoutes from "./oficialWebhookRoutes.js";
 import scheduleRoutes from "./scheduleRoutes.js";
 import chatRoutes from "./chatRoutes.js";
+import reportRoutes from "./reportRoutes.js";
 
 const routes = Router();
 
@@ -55,5 +56,6 @@ routes.use(apiRoutes);
 routes.use(oficialWebhookRoutes);
 routes.use(scheduleRoutes);
 routes.use(chatRoutes);
+routes.use(reportRoutes);
 
 export default routes;

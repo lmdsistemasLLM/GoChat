@@ -1,0 +1,68 @@
+import axios from "axios";
+
+export const BACKEND_URL = import.meta.env.REACT_APP_BACKEND_URL || "http://localhost:8080";
+
+const api = axios.create({ baseURL: BACKEND_URL, withCredentials: true });
+
+export const openApi = axios.create({ baseURL: BACKEND_URL });
+
+const TOKEN_KEY = "token";
+
+export const getToken = () => {
+  try {
+    return JSON.parse(localStorage.getItem(TOKEN_KEY) || "null");
+  } catch {
+    return null;
+  }
+};
+
+export const setToken = token => {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, JSON.stringify(token));
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* modo privado */
+  }
+  if (token) api.defaults.headers.Authorization = `Bearer ${token}`;
+  else delete api.defaults.headers.Authorization;
+};
+
+const initial = getToken();
+if (initial) api.defaults.headers.Authorization = `Bearer ${initial}`;
+
+// Renovação automática do access token via cookie de refresh (POST /auth/refresh_token)
+let refreshing = null;
+const listeners = new Set();
+export const onAuthLost = fn => {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+};
+
+api.interceptors.response.use(
+  response => response,
+  async error => {
+    const original = error.config;
+    const status = error.response?.status;
+    const isAuthCall = original?.url?.includes("/auth/");
+    const expired = error.response?.data?.error === "ERR_SESSION_EXPIRED";
+    if ((status === 401 || status === 403) && expired && !original._retry && !isAuthCall && getToken()) {
+      original._retry = true;
+      try {
+        refreshing = refreshing || api.post("/auth/refresh_token");
+        const { data } = await refreshing;
+        setToken(data.token);
+        original.headers.Authorization = `Bearer ${data.token}`;
+        return api(original);
+      } catch (refreshError) {
+        setToken(null);
+        listeners.forEach(fn => fn());
+        return Promise.reject(refreshError);
+      } finally {
+        refreshing = null;
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
+export default api;

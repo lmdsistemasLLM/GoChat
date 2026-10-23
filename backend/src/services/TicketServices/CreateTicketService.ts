@@ -44,6 +44,7 @@ const CreateTicketService = async ({ contactId, status = "open", userId, queueId
       ticketId: existing.id,
       uuid: existing.uuid,
       status: existing.status,
+      userId: existing.userId,
       user: existing.user?.name ?? null,
       queue: (existing as any).queue?.name ?? null
     }), 409);

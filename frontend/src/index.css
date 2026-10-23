@@ -1,0 +1,7 @@
+html, body, #root { height: 100%; }
+body { margin: 0; -webkit-font-smoothing: antialiased; }
+* { box-sizing: border-box; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(127, 127, 127, 0.35); border-radius: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+.Toastify__toast { font-family: Inter, Roboto, sans-serif; font-size: 13px; }

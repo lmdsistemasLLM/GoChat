@@ -84,7 +84,8 @@ routes.post("/companies", isAuth, isSuper, async (req, res) => {
 routes.put("/companies/:id", isAuth, isSuper, async (req, res) => {
   const company = await Company.findByPk(Number(req.params.id));
   if (!company) throw new AppError("ERR_NO_COMPANY_FOUND", 404);
-  await company.update(req.body);
+  const fields = ["name", "phone", "planId", "document", "status", "dueDate", "recurrence"];
+  await company.update(Object.fromEntries(fields.filter(f => req.body[f] !== undefined).map(f => [f, req.body[f]])));
   emitToCompany(company.id, `company-${company.id}-company`, { action: "update", company });
   res.json(company);
 });

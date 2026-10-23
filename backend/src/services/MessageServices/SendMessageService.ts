@@ -153,7 +153,8 @@ export const sendMedia = async (ticket: Ticket, filePath: string, opts: MediaOpt
     let content: AnyMessageContent;
     if (kind === "image") content = { image: buffer, caption, mimetype };
     else if (kind === "video") content = { video: buffer, caption, mimetype };
-    else if (kind === "audio") content = { audio: buffer, mimetype: opts.isRecordedAudio ? "audio/mp4" : mimetype, ptt: Boolean(opts.isRecordedAudio) };
+    // Áudio gravado no navegador chega em MP3 (mic-recorder); enviado como áudio comum
+    else if (kind === "audio") content = { audio: buffer, mimetype: mimetype === "audio/mp3" ? "audio/mpeg" : mimetype, ptt: false };
     else content = { document: buffer, mimetype, fileName: displayName, caption };
 
     try {
