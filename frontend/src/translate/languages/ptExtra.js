@@ -18,7 +18,63 @@ const ptExtra = {
     ERR_NO_TAG_FOUND: "Tag não encontrada.",
     ERR_COMPANY_INVALID: "Preencha nome, email e uma senha com pelo menos 6 caracteres.",
     ERR_NO_FILE: "Selecione um arquivo.",
-    ERR_INVALID_BODY: "Digite uma mensagem."
+    ERR_INVALID_BODY: "Digite uma mensagem.",
+    ERR_NO_CAMPAIGN_FOUND: "Campanha não encontrada.",
+    ERR_CAMPAIGN_INVALID_NAME: "Informe o nome da campanha.",
+    ERR_CAMPAIGN_NO_MESSAGE: "Preencha ao menos uma mensagem.",
+    ERR_CAMPAIGN_NO_AUDIENCE: "Selecione uma lista de contatos ou uma tag.",
+    ERR_CAMPAIGN_RECURRENCE_INVALID: "Escolha o intervalo da recorrência.",
+    ERR_CAMPAIGN_READONLY: "Campanha em andamento ou finalizada: cancele os disparos antes de editar.",
+    ERR_CAMPAIGN_SETTINGS_INVALID: "Valores de configuração inválidos.",
+    ERR_NO_CONTACTLIST_FOUND: "Lista de contatos não encontrada.",
+    ERR_CONTACTLIST_INVALID_NAME: "Informe o nome da lista.",
+    ERR_NO_CONTACTLISTITEM_FOUND: "Contato não encontrado na lista.",
+    ERR_DUPLICATED_CONTACT: "Já existe um contato com este número."
+  },
+  // Textos de telas de campanha que não aparecem no dicionário extraído
+  campaigns: {
+    table: { recurrence: "Recorrência", nextExecution: "Próxima Execução" },
+    filters: { allStatus: "Todos os status", allRecurrence: "Todas", recurring: "Recorrentes", single: "Envio único" },
+    buttons: { report: "Relatório", stopRecurrence: "Parar recorrência", settings: "Configurações" },
+    dialog: {
+      tabs: { messages: "Mensagens", confirmations: "Confirmações" },
+      form: { queue: "Fila", recurring: "Envio recorrente", endDate: "Repetir até", noAudience: "Nenhuma", removeMedia: "Remover arquivo" }
+    },
+    toasts: { stopRecurrence: "Recorrência encerrada" },
+    confirmationModal: { cancelTitle: "Cancelar disparos?", cancelMessage: "Os envios pendentes serão interrompidos." }
+  },
+  campaignReport: {
+    failed: "Falhas",
+    pending: "Pendentes",
+    progress: "Progresso",
+    execution: "Execução",
+    shipping: "Envios",
+    number: "Número",
+    contact: "Contato",
+    message: "Mensagem",
+    status: "Status",
+    deliveredAt: "Entregue em",
+    error: "Erro"
+  },
+  campaignsConfig: {
+    help: "Os intervalos valem para todas as campanhas da empresa. Variáveis personalizadas podem ser usadas nas mensagens como {atalho}.",
+    seconds: "segundos",
+    variables: "Variáveis"
+  },
+  contactLists: {
+    searchPlaceholder: "Pesquisar",
+    buttons: { savedContacts: "Contatos salvos" },
+    savedContacts: {
+      title: "Criar lista a partir dos contatos salvos",
+      help: "Todos os contatos ativos (sem grupos) entram na lista. Filtre por tags para restringir.",
+      tags: "Tags (opcional)"
+    }
+  },
+  contactListItems: {
+    importHelp: "A planilha (xlsx, xls ou csv) deve ter as colunas nome, numero e email.",
+    toasts: { imported: "{{created}} contato(s) importado(s) de {{total}} linha(s)", saved: "Contato salvo" },
+    invalid: "Inválido",
+    valid: "Válido"
   },
   pages: {
     dashboard: {

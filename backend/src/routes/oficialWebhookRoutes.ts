@@ -9,6 +9,7 @@ import FindOrCreateTicketService from "../services/TicketServices/FindOrCreateTi
 import CreateMessageService, { updateTicketLastMessage } from "../services/MessageServices/CreateMessageService.js";
 import { handleIncomingMessage } from "../services/ChatbotServices/ChatbotService.js";
 import { downloadOficialMedia } from "../services/WhatsappOficial/OficialApi.js";
+import { handleCampaignConfirmation } from "../services/CampaignServices/CampaignService.js";
 import { companyFolder } from "../config/upload.js";
 import { emitToCompany } from "../libs/socket.js";
 import logger from "../utils/logger.js";
@@ -89,6 +90,7 @@ routes.post("/webhook/oficial/:token", async (req, res) => {
           }, companyId);
           await updateTicketLastMessage(ticket, body || `📎 ${mediaType}`);
           await Whatsapp.increment("receivedMessages", { where: { id: whatsapp.id } });
+          if (await handleCampaignConfirmation(ticket, contact).catch(() => false)) continue;
           await handleIncomingMessage(ticket, contact, body);
         }
       }

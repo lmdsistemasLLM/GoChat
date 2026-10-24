@@ -27,6 +27,7 @@ import Speed from "@mui/icons-material/Speed";
 import ExpandLess from "@mui/icons-material/ExpandLess";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import DevicesOther from "@mui/icons-material/DevicesOther";
+import CampaignIcon from "@mui/icons-material/Campaign";
 import { useAuth } from "../context/AuthContext";
 import { getSocket } from "../services/socket";
 
@@ -100,6 +101,9 @@ const MainListItems = ({ collapsed }) => {
         <Item to="/contacts" icon={<ContactPhoneOutlined />} label={l("contacts")} collapsed={collapsed} />
       )}
       {has("useSchedules") && <Item to="/schedules" icon={<EventAvailable />} label={l("schedules")} collapsed={collapsed} />}
+      {has("useCampaigns") && (isAdmin || user?.showCampaign === "enabled") && (
+        <Item to="/campaigns" icon={<CampaignIcon />} label={l("campaigns")} collapsed={collapsed} />
+      )}
       <Item to="/tags" icon={<LocalOffer />} label={l("tags")} collapsed={collapsed} />
       {has("useInternalChat") && <Item to="/chats" icon={<Forum />} label={l("chats")} collapsed={collapsed} badge={chatUnread} />}
       <Item to="/helps" icon={<HelpOutline />} label={l("helps")} collapsed={collapsed} />

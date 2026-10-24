@@ -21,6 +21,7 @@ import Contact from "../../models/Contact.js";
 import Ticket from "../../models/Ticket.js";
 import { companyFolder } from "../../config/upload.js";
 import CreateOrUpdateContactService from "../ContactServices/CreateOrUpdateContactService.js";
+import { handleCampaignConfirmation } from "../CampaignServices/CampaignService.js";
 import FindOrCreateTicketService from "../TicketServices/FindOrCreateTicketService.js";
 import CreateMessageService, { messageIncludes, updateTicketLastMessage } from "../MessageServices/CreateMessageService.js";
 import { sendText } from "../MessageServices/SendMessageService.js";
@@ -254,6 +255,9 @@ const handleMessage = async (wbot: Session, msg: WAMessage, whatsapp: Whatsapp):
     await sendText(ticket, "*Mensagem automática:*\n\nInfelizmente não conseguimos ouvir áudios por este canal. Por favor, envie uma mensagem de texto.", { raw: true });
     return;
   }
+
+  // Resposta a uma mensagem de confirmação de campanha
+  if (await handleCampaignConfirmation(ticket, contact).catch(() => false)) return;
 
   await handleIncomingMessage(ticket, contact, body);
 };

@@ -30,6 +30,11 @@ import ChatUser from "../models/ChatUser.js";
 import ChatMessage from "../models/ChatMessage.js";
 import Announcement from "../models/Announcement.js";
 import Invoice from "../models/Invoice.js";
+import ContactList from "../models/ContactList.js";
+import ContactListItem from "../models/ContactListItem.js";
+import Campaign from "../models/Campaign.js";
+import CampaignShipping from "../models/CampaignShipping.js";
+import CampaignSetting from "../models/CampaignSetting.js";
 
 const sequelize = new Sequelize({
   dialect: "postgres",
@@ -48,7 +53,8 @@ sequelize.addModels([
   Company, Plan, User, UserQueue, Whatsapp, WhatsappQueue, Queue, QueueOption,
   Contact, ContactCustomField, ContactWallet, Ticket, TicketTraking, UserRating,
   LogTicket, Message, Tag, TicketTag, ContactTag, QuickMessage, Setting,
-  TicketFinalizationReason, Schedule, Chat, ChatUser, ChatMessage, Announcement, Invoice
+  TicketFinalizationReason, Schedule, Chat, ChatUser, ChatMessage, Announcement, Invoice,
+  ContactList, ContactListItem, Campaign, CampaignShipping, CampaignSetting
 ]);
 
 export default sequelize;

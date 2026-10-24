@@ -28,6 +28,11 @@ const MessagesAPI = lazy(() => import("../pages/MessagesAPI"));
 const Reports = lazy(() => import("../pages/Reports"));
 const Announcements = lazy(() => import("../pages/Announcements"));
 const Helps = lazy(() => import("../pages/Helps"));
+const Campaigns = lazy(() => import("../pages/Campaigns"));
+const CampaignReport = lazy(() => import("../pages/CampaignReport"));
+const CampaignsConfig = lazy(() => import("../pages/CampaignsConfig"));
+const ContactLists = lazy(() => import("../pages/ContactLists"));
+const ContactListItems = lazy(() => import("../pages/ContactListItems"));
 
 const TagsKanban = props => <Tags {...props} kanban />;
 
@@ -54,6 +59,7 @@ const Private = ({ component: Component, allow = () => true, ...rest }) => {
 
 const isAdmin = u => u?.profile === "admin" || u?.super;
 const plan = (u, flag) => u?.super || u?.company?.plan?.[flag] !== false;
+const canCampaign = u => plan(u, "useCampaigns") && (isAdmin(u) || u.showCampaign === "enabled");
 
 const AppRoutes = () => {
   const { isAuth, loading } = useAuth();
@@ -96,6 +102,11 @@ const AppRoutes = () => {
                   <Private exact path="/reports" component={Reports} allow={isAdmin} />
                   <Private exact path="/announcements" component={Announcements} allow={u => u.super} />
                   <Private exact path="/helps" component={Helps} />
+                  <Private exact path="/campaigns" component={Campaigns} allow={canCampaign} />
+                  <Private exact path="/campaign/:campaignId/report" component={CampaignReport} allow={canCampaign} />
+                  <Private exact path="/campaigns-config" component={CampaignsConfig} allow={canCampaign} />
+                  <Private exact path="/contact-lists" component={ContactLists} allow={canCampaign} />
+                  <Private exact path="/contact-lists/:contactListId/contacts" component={ContactListItems} allow={canCampaign} />
                   <Redirect to="/" />
                 </Switch>
               </Suspense>

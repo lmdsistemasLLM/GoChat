@@ -63,10 +63,17 @@ Acesse http://localhost:3000. O login inicial do super admin está em `backend/.
   Agendamentos (calendário), Chat Interno, Painel em tempo real, Relatório de Atendimentos (com exportação),
   Carteiras, Configurações (Opções, Mensagens, Motivos, LGPD, Whitelabel), API externa
   (`POST /api/messages/send`), Ajuda.
+- **Campanhas**: listas de contatos (manual, importação de planilha xlsx/csv ou "Contatos salvos" por tags),
+  campanhas com até 5 mensagens sorteadas por contato, variáveis `{nome}`, `{numero}`, `{email}` e personalizadas,
+  anexo, confirmação (mensagem de confirmação + envio após resposta), abrir ticket com status/fila, agendamento,
+  recorrência (minutos/dias/semanas/meses, limite de execuções, data final, dias não úteis), cancelar/reiniciar/parar
+  recorrência e relatório com progresso e envios. Disparo pela fila Bull `CampaignQueue` respeitando os intervalos de
+  `/campaigns-config` (intervalo randômico, intervalo maior após N mensagens). Exige `useCampaigns` no plano e
+  perfil admin ou a permissão "Ver campanhas".
 
 ## Ainda não implementado (próximas fases do roteiro §10)
 
-Campanhas e listas de contatos, Flow Builder, integrações de fila (Typebot, n8n, Dialogflow, Webhook,
+Flow Builder, integrações de fila (Typebot, n8n, Dialogflow, Webhook,
 OpenAI/Gemini), Talk.Ai, base de conhecimento, Facebook/Instagram/Telegram, Floup, ERP AI, aniversários,
 histórico de chamadas, listas de arquivos, gerenciador de templates WABA (a API já sincroniza a lista),
 Web Push e traduções completas en/es/ar (hoje usam o texto em português).

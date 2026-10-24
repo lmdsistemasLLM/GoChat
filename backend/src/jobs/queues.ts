@@ -17,10 +17,13 @@ import { companyFolder } from "../config/upload.js";
 import { emitToCompany } from "../libs/socket.js";
 import logger from "../utils/logger.js";
 import path from "path";
+import { dispatchShipping, verifyScheduledCampaigns } from "../services/CampaignServices/CampaignService.js";
 
 // Filas Bull (Redis): agendamentos e rotinas de tickets (expiração, redirecionamento)
 export const scheduleQueue = new Queue("ScheduleMessages", env.redisUri);
 export const ticketQueue = new Queue("TicketRoutines", env.redisUri);
+// Campanhas: "verify" (programadas) e "dispatch" (um envio, com delay conforme /campaign-settings)
+export const campaignQueue = new Queue("CampaignQueue", env.redisUri);
 
 const nextSendAt = (schedule: Schedule): Date | null => {
   if (!schedule.intervalUnit || schedule.repeatCount <= 0) return null;
@@ -165,10 +168,16 @@ export const startQueues = async (): Promise<void> => {
   scheduleQueue.process("send", async () => processSchedules());
   ticketQueue.process("routines", async () => processTicketRoutines());
 
+  campaignQueue.process("verify", async () => verifyScheduledCampaigns());
+  // Um envio por vez: os intervalos entre mensagens já vêm no delay de cada job
+  campaignQueue.process("dispatch", 1, async job => dispatchShipping(Number(job.data.shippingId)));
+
   scheduleQueue.on("failed", (_job, err) => logger.error({ err }, "ScheduleMessages falhou"));
   ticketQueue.on("failed", (_job, err) => logger.error({ err }, "TicketRoutines falhou"));
+  campaignQueue.on("failed", (_job, err) => logger.error({ err }, "CampaignQueue falhou"));
 
   await scheduleQueue.add("send", {}, { repeat: { every: 30_000 }, removeOnComplete: true, removeOnFail: true, jobId: "schedule-send" });
   await ticketQueue.add("routines", {}, { repeat: { every: 60_000 }, removeOnComplete: true, removeOnFail: true, jobId: "ticket-routines" });
+  await campaignQueue.add("verify", {}, { repeat: { every: 20_000 }, removeOnComplete: true, removeOnFail: true, jobId: "campaign-verify" });
   logger.info("Filas Bull iniciadas");
 };
