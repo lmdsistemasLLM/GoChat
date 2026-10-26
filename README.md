@@ -56,6 +56,15 @@ Acesse http://localhost:3000. O login inicial do super admin está em `backend/.
 - **Filas & Chatbot**: saudação, menu de filas, árvore de opções (texto, atendente, fila; `#` volta),
   horário de expediente por conexão ou por fila, férias coletivas, posição na fila, atendente aleatório,
   LGPD (consentimento), carteiras.
+- **Automação (Flow Builder)**: editor visual React Flow (`/flowbuilders`, `/flowbuilder/:id`) com blocos
+  início, mensagem, menu, pergunta, condição, intervalo, imagem, áudio, vídeo, conteúdo, randomizador, webhook,
+  tag/remover tag, ticket (fila), atendente, Typebot e OpenAI; criar, renomear, duplicar, exportar/importar JSON,
+  ativar/desativar. Gatilhos: fluxo de boas-vindas da conexão, campanhas de frase (`/phrase-lists`), integração
+  da conexão/fila/opção do chatbot e **Disparar Fluxo** no atendimento.
+- **Integrações** (`/queue-integration`): Typebot (API pública do viewer), Dialogflow (conta de serviço),
+  n8n/Webhook (POST por mensagem; resposta `{ "reply": "..." }` vira mensagem), Flowbuilder e OpenAI.
+  **Talk.Ai** (`/prompts`): prompts OpenAI por fila/conexão, com transferência para a fila do prompt.
+  Para testar a API Oficial sem a Meta, `META_GRAPH_URL` aponta os envios para um mock local.
 - **Rotinas (Bull/Redis)**: agendamentos com recorrência, encerramento por inatividade, mensagem de
   inatividade, expiração do NPS e redirecionamento automático para fila.
 - **Telas**: Dashboard (KPIs, volume de 7 dias, tickets por fila, NPS, atendentes, exportar Excel),

@@ -16,12 +16,14 @@ import DataObject from "@mui/icons-material/DataObject";
 import Image from "@mui/icons-material/Image";
 import Description from "@mui/icons-material/Description";
 import Add from "@mui/icons-material/Add";
+import AccountTree from "@mui/icons-material/AccountTreeOutlined";
 import Mp3Recorder from "../../utils/mp3Recorder";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
 import toastError from "../../errors/toastError";
 
 const EmojiPicker = lazy(() => import("./EmojiPicker"));
+const TriggerFlowModal = lazy(() => import("./TriggerFlowModal"));
 
 const VARIABLES = [
   ["contactFirstName", "{{firstName}}"],
@@ -55,6 +57,7 @@ const MessageInput = ({ ticket, replyTo, onCancelReply }) => {
   const [emojiAnchor, setEmojiAnchor] = useState(null);
   const [varsAnchor, setVarsAnchor] = useState(null);
   const [attachAnchor, setAttachAnchor] = useState(null);
+  const [flowOpen, setFlowOpen] = useState(false);
   const inputRef = useRef(null);
   const fileRef = useRef(null);
   const timer = useRef(null);
@@ -273,6 +276,11 @@ const MessageInput = ({ ticket, replyTo, onCancelReply }) => {
             <Tooltip title={t("messageInput.tooltip.privateMessage")}>
               <IconButton onClick={() => setIsPrivate(p => !p)} color={isPrivate ? "warning" : "default"} aria-pressed={isPrivate} aria-label={t("messagesInput.privateMessage")}><Lock /></IconButton>
             </Tooltip>
+            {!isPrivate && (user?.profile === "admin" || user?.super || user?.showFlow === "enabled") && (
+              <Tooltip title={t("messageInput.tooltip.triggerFlow")}>
+                <IconButton onClick={() => setFlowOpen(true)} aria-label={t("messageInput.tooltip.triggerFlow")}><AccountTree /></IconButton>
+              </Tooltip>
+            )}
             <InputBase
               inputRef={inputRef}
               multiline
@@ -299,6 +307,12 @@ const MessageInput = ({ ticket, replyTo, onCancelReply }) => {
           </>
         )}
       </Stack>
+
+      {flowOpen && (
+        <Suspense fallback={null}>
+          <TriggerFlowModal open onClose={() => setFlowOpen(false)} ticketId={ticket.id} />
+        </Suspense>
+      )}
 
       <Popover open={Boolean(emojiAnchor)} anchorEl={emojiAnchor} onClose={() => setEmojiAnchor(null)} anchorOrigin={{ vertical: "top", horizontal: "left" }} transformOrigin={{ vertical: "bottom", horizontal: "left" }}>
         <Suspense fallback={<Box sx={{ p: 4 }}><CircularProgress size={24} /></Box>}>

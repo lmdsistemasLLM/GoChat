@@ -20,10 +20,10 @@ const EMPTY = {
   importOldMessagesEnable: false, importOldMessages: "", importRecentMessages: "", importOldMessagesGroups: false,
   closedTicketsPostImported: false, queueIdImportMessages: "", collectiveVacationStart: "", collectiveVacationEnd: "",
   collectiveVacationMessage: "", phone_number_id: "", waba_id: "", send_token: "", business_id: "", phone_number: "",
-  triggerIntegrationOnClose: false, schedules: []
+  triggerIntegrationOnClose: false, schedules: [], integrationId: "", promptId: "", flowIdWelcome: ""
 };
 
-const nullable = ["sendIdQueue", "queueIdImportMessages", "importOldMessages", "importRecentMessages", "collectiveVacationStart", "collectiveVacationEnd"];
+const nullable = ["integrationId", "promptId", "flowIdWelcome", "sendIdQueue", "queueIdImportMessages", "importOldMessages", "importRecentMessages", "collectiveVacationStart", "collectiveVacationEnd"];
 
 // whatsappModal — abas Geral, Mensagens, NPS, Integrações, Horário de expediente
 const WhatsAppModal = ({ open, onClose, whatsappId, oficial = false }) => {
@@ -31,12 +31,18 @@ const WhatsAppModal = ({ open, onClose, whatsappId, oficial = false }) => {
   const [tab, setTab] = useState("general");
   const [form, setForm] = useState({ ...EMPTY, isOficial: oficial, channel: oficial ? "whatsapp_oficial" : "whatsapp" });
   const [queues, setQueues] = useState([]);
+  const [automation, setAutomation] = useState({ integrations: [], prompts: [], flows: [] });
   const [loading, setLoading] = useState(Boolean(whatsappId));
   const [saving, setSaving] = useState(false);
   const [scheduleType, setScheduleType] = useState("connection");
 
   useEffect(() => {
     api.get("/queue").then(({ data }) => setQueues(data)).catch(() => undefined);
+    Promise.all([
+      api.get("/queueIntegration").then(({ data }) => data.queueIntegrations).catch(() => []),
+      api.get("/prompt").then(({ data }) => data.prompts).catch(() => []),
+      api.get("/flowbuilder").then(({ data }) => data.flows).catch(() => [])
+    ]).then(([integrations, prompts, flows]) => setAutomation({ integrations, prompts, flows }));
     api.get("/settings/scheduleType").then(({ data }) => setScheduleType(data?.value)).catch(() => undefined);
     if (!whatsappId) return;
     api.get(`/whatsapp/${whatsappId}`).then(({ data }) => {
@@ -230,6 +236,24 @@ const WhatsAppModal = ({ open, onClose, whatsappId, oficial = false }) => {
                         </InputAdornment>
                       )
                     }
+                  })}
+                </Grid>
+                <Grid item xs={12} sm={4}>
+                  {text("flowIdWelcome", "Fluxo de boas-vindas", {
+                    select: true, helperText: "Executado na primeira mensagem de um novo atendimento",
+                    children: [<MenuItem key="none" value="">—</MenuItem>, ...automation.flows.map(f => <MenuItem key={f.id} value={f.id}>{f.name}</MenuItem>)]
+                  })}
+                </Grid>
+                <Grid item xs={12} sm={4}>
+                  {text("integrationId", t("queueModal.form.integrationId"), {
+                    select: true,
+                    children: [<MenuItem key="none" value="">—</MenuItem>, ...automation.integrations.map(i => <MenuItem key={i.id} value={i.id}>{i.name}</MenuItem>)]
+                  })}
+                </Grid>
+                <Grid item xs={12} sm={4}>
+                  {text("promptId", t("whatsappModal.form.prompt"), {
+                    select: true,
+                    children: [<MenuItem key="none" value="">—</MenuItem>, ...automation.prompts.map(p => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)]
                   })}
                 </Grid>
                 <Grid item xs={12}>{sw("triggerIntegrationOnClose", t("whatsappModal.form.triggerIntegrationOnClose"))}</Grid>

@@ -12,7 +12,8 @@ import toastError from "../errors/toastError";
 
 const EMPTY = {
   name: "", color: "#2196F3", orderQueue: "", greetingMessage: "", complationMessage: "", outOfHoursMessage: "",
-  ativarRoteador: false, tempoRoteador: 0, typeRandomMode: "RANDOM", randomizeImmediate: false, closeTicket: false, schedules: []
+  ativarRoteador: false, tempoRoteador: 0, typeRandomMode: "RANDOM", randomizeImmediate: false, closeTicket: false, schedules: [],
+  integrationId: "", promptId: ""
 };
 
 // queueModal — Dados da fila, Horários de atendimento e Opções (chatbot)
@@ -24,9 +25,13 @@ const QueueModal = ({ open, onClose, queueId: initialId }) => {
   const [loading, setLoading] = useState(Boolean(initialId));
   const [saving, setSaving] = useState(false);
   const [scheduleType, setScheduleType] = useState("connection");
+  const [integrations, setIntegrations] = useState([]);
+  const [prompts, setPrompts] = useState([]);
 
   useEffect(() => {
     api.get("/settings/scheduleType").then(({ data }) => setScheduleType(data?.value)).catch(() => undefined);
+    api.get("/queueIntegration").then(({ data }) => setIntegrations(data.queueIntegrations)).catch(() => undefined);
+    api.get("/prompt").then(({ data }) => setPrompts(data.prompts)).catch(() => undefined);
     if (!initialId) return;
     api.get(`/queue/${initialId}`).then(({ data }) => {
       const values = { ...EMPTY };
@@ -44,7 +49,7 @@ const QueueModal = ({ open, onClose, queueId: initialId }) => {
     }
     setSaving(true);
     try {
-      const payload = { ...form, orderQueue: form.orderQueue === "" ? 0 : Number(form.orderQueue), tempoRoteador: Number(form.tempoRoteador) || 0 };
+      const payload = { ...form, orderQueue: form.orderQueue === "" ? 0 : Number(form.orderQueue), tempoRoteador: Number(form.tempoRoteador) || 0, integrationId: form.integrationId || null, promptId: form.promptId || null };
       const { data } = queueId ? await api.put(`/queue/${queueId}`, payload) : await api.post("/queue", payload);
       toast.success(t("queues.toasts.success"));
       if (close) onClose();
@@ -94,6 +99,18 @@ const QueueModal = ({ open, onClose, queueId: initialId }) => {
                     </Grid>
                   </>
                 )}
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth select size="small" label={t("queueModal.form.integrationId")} value={form.integrationId} onChange={set("integrationId")} helperText="O contato que entrar na fila é atendido pela integração">
+                    <MenuItem value="">—</MenuItem>
+                    {integrations.map(i => <MenuItem key={i.id} value={i.id}>{i.name}</MenuItem>)}
+                  </TextField>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth select size="small" label="Talk.Ai (Prompt)" value={form.promptId} onChange={set("promptId")} helperText="Respostas automáticas por IA nesta fila">
+                    <MenuItem value="">—</MenuItem>
+                    {prompts.map(p => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+                  </TextField>
+                </Grid>
                 <Grid item xs={12}><TextField fullWidth multiline minRows={3} size="small" label={t("queueModal.form.greetingMessage")} value={form.greetingMessage} onChange={set("greetingMessage")} /></Grid>
                 <Grid item xs={12}><TextField fullWidth multiline minRows={2} size="small" label={t("queueModal.form.complationMessage")} value={form.complationMessage} onChange={set("complationMessage")} /></Grid>
                 {scheduleType === "queue" && (

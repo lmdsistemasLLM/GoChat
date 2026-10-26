@@ -28,6 +28,11 @@ const MessagesAPI = lazy(() => import("../pages/MessagesAPI"));
 const Reports = lazy(() => import("../pages/Reports"));
 const Announcements = lazy(() => import("../pages/Announcements"));
 const Helps = lazy(() => import("../pages/Helps"));
+const FlowBuilders = lazy(() => import("../pages/FlowBuilders"));
+const FlowBuilderConfig = lazy(() => import("../pages/FlowBuilderConfig"));
+const PhraseLists = lazy(() => import("../pages/PhraseLists"));
+const QueueIntegration = lazy(() => import("../pages/QueueIntegration"));
+const Prompts = lazy(() => import("../pages/Prompts"));
 
 const TagsKanban = props => <Tags {...props} kanban />;
 
@@ -54,6 +59,7 @@ const Private = ({ component: Component, allow = () => true, ...rest }) => {
 
 const isAdmin = u => u?.profile === "admin" || u?.super;
 const plan = (u, flag) => u?.super || u?.company?.plan?.[flag] !== false;
+const canFlow = u => isAdmin(u) || u?.showFlow === "enabled";
 
 const AppRoutes = () => {
   const { isAuth, loading } = useAuth();
@@ -96,6 +102,11 @@ const AppRoutes = () => {
                   <Private exact path="/reports" component={Reports} allow={isAdmin} />
                   <Private exact path="/announcements" component={Announcements} allow={u => u.super} />
                   <Private exact path="/helps" component={Helps} />
+                  <Private exact path="/flowbuilders" component={FlowBuilders} allow={canFlow} />
+                  <Private exact path="/flowbuilder/:id" component={FlowBuilderConfig} allow={canFlow} />
+                  <Private exact path="/phrase-lists" component={PhraseLists} allow={canFlow} />
+                  <Private exact path="/queue-integration" component={QueueIntegration} allow={u => isAdmin(u) && plan(u, "useIntegrations")} />
+                  <Private exact path="/prompts" component={Prompts} allow={u => isAdmin(u) && plan(u, "useOpenAi")} />
                   <Redirect to="/" />
                 </Switch>
               </Suspense>

@@ -15,7 +15,7 @@ import toastError from "../errors/toastError";
 const TYPES = ["text", "attendent", "queue", "integration", "file"];
 const TYPE_LABEL = { text: "bot.text", attendent: "bot.attendent", queue: "bot.queue", integration: "bot.integration", file: "bot.file" };
 
-const OptionNode = ({ option, queueId, users, queues, depth, onDeleted }) => {
+const OptionNode = ({ option, queueId, users, queues, integrations, depth, onDeleted }) => {
   const { t } = useTranslation();
   const [data, setData] = useState(option);
   const [expanded, setExpanded] = useState(false);
@@ -42,6 +42,7 @@ const OptionNode = ({ option, queueId, users, queues, depth, onDeleted }) => {
       const { data: saved } = await api.put(`/chatbot/${option.id}`, {
         title: data.title, option: data.option, message: data.message, optionType: data.optionType,
         forwardQueueId: data.forwardQueueId || null, forwardUserId: data.forwardUserId || null,
+        integrationId: data.integrationId || null,
         closeTicket: Boolean(data.closeTicket), exitChatbot: Boolean(data.exitChatbot)
       });
       setData(saved);
@@ -93,6 +94,11 @@ const OptionNode = ({ option, queueId, users, queues, depth, onDeleted }) => {
             {queues.map(q => <MenuItem key={q.id} value={q.id}>{q.name}</MenuItem>)}
           </TextField>
         )}
+        {data.optionType === "integration" && (
+          <TextField select size="small" label={t("queueModal.bot.selectIntegration")} value={data.integrationId ?? ""} onChange={set("integrationId")} sx={{ width: 170 }}>
+            {integrations.map(i => <MenuItem key={i.id} value={i.id}>{i.name}</MenuItem>)}
+          </TextField>
+        )}
         <Stack direction="row">
           <Tooltip title={t("pages.common.save")}>
             <span><IconButton size="small" color="primary" onClick={save} disabled={!dirty || saving} aria-label={t("pages.common.save")}>{saving ? <CircularProgress size={18} /> : <Save />}</IconButton></span>
@@ -117,7 +123,7 @@ const OptionNode = ({ option, queueId, users, queues, depth, onDeleted }) => {
         <Stack spacing={1} sx={{ mt: 1 }}>
           {children === null && <CircularProgress size={20} />}
           {children?.map(child => (
-            <OptionNode key={child.id} option={child} queueId={queueId} users={users} queues={queues} depth={depth + 1} onDeleted={id => setChildren(prev => prev.filter(c => c.id !== id))} />
+            <OptionNode key={child.id} option={child} queueId={queueId} users={users} queues={queues} integrations={integrations} depth={depth + 1} onDeleted={id => setChildren(prev => prev.filter(c => c.id !== id))} />
           ))}
           {children?.length === 0 && <Typography variant="caption" color="text.secondary" sx={{ pl: 2 }}>Sem sub-opções</Typography>}
         </Stack>
@@ -132,11 +138,13 @@ const QueueOptions = ({ queueId }) => {
   const [options, setOptions] = useState(null);
   const [users, setUsers] = useState([]);
   const [queues, setQueues] = useState([]);
+  const [integrations, setIntegrations] = useState([]);
 
   useEffect(() => {
     api.get("/queue-options", { params: { queueId } }).then(({ data }) => setOptions(data)).catch(toastError);
     api.get("/users/list").then(({ data }) => setUsers(data)).catch(() => undefined);
     api.get("/queue").then(({ data }) => setQueues(data)).catch(() => undefined);
+    api.get("/queueIntegration").then(({ data }) => setIntegrations(data.queueIntegrations)).catch(() => undefined);
   }, [queueId]);
 
   const add = async () => {
@@ -162,7 +170,7 @@ const QueueOptions = ({ queueId }) => {
       {options === null ? <CircularProgress size={24} /> : (
         <Stack spacing={1}>
           {options.map(o => (
-            <OptionNode key={o.id} option={o} queueId={queueId} users={users} queues={queues} depth={0} onDeleted={id => setOptions(prev => prev.filter(x => x.id !== id))} />
+            <OptionNode key={o.id} option={o} queueId={queueId} users={users} queues={queues} integrations={integrations} depth={0} onDeleted={id => setOptions(prev => prev.filter(x => x.id !== id))} />
           ))}
         </Stack>
       )}

@@ -27,6 +27,11 @@ import Speed from "@mui/icons-material/Speed";
 import ExpandLess from "@mui/icons-material/ExpandLess";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import DevicesOther from "@mui/icons-material/DevicesOther";
+import AccountTree from "@mui/icons-material/AccountTree";
+import Campaign from "@mui/icons-material/CampaignOutlined";
+import Extension from "@mui/icons-material/ExtensionOutlined";
+import SmartToy from "@mui/icons-material/SmartToyOutlined";
+import AutoMode from "@mui/icons-material/AutoMode";
 import { useAuth } from "../context/AuthContext";
 import { getSocket } from "../services/socket";
 
@@ -69,6 +74,7 @@ const Group = ({ label, icon, collapsed, children, defaultOpen = false }) => {
 const MainListItems = ({ collapsed }) => {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const location = useLocation();
   const [chatUnread, setChatUnread] = useState(0);
   const isAdmin = user?.profile === "admin" || user?.super;
   const plan = user?.company?.plan ?? {};
@@ -112,6 +118,13 @@ const MainListItems = ({ collapsed }) => {
         </>
       )}
 
+      {(isAdmin || user?.showFlow === "enabled") && (
+        <Group label={l("automations")} icon={<AutoMode />} collapsed={collapsed} defaultOpen={location.pathname.startsWith("/flowbuilder") || location.pathname === "/phrase-lists"}>
+          <Item to="/flowbuilders" icon={<AccountTree />} label={t("contacts.conversationFlows")} collapsed={collapsed} />
+          <Item to="/phrase-lists" icon={<Campaign />} label={t("campaignsPhrase.campaignsFlow")} collapsed={collapsed} />
+        </Group>
+      )}
+
       {(isAdmin || user?.allowConnections === "enabled") && (
         <>
           {!collapsed && <ListSubheader sx={{ bgcolor: "transparent", lineHeight: "32px", mt: 1 }}>{l("administration")}</ListSubheader>}
@@ -123,6 +136,8 @@ const MainListItems = ({ collapsed }) => {
           <Item to="/queues" icon={<AccountTreeOutlined />} label={l("queues")} collapsed={collapsed} />
           <Item to="/users" icon={<PeopleAltOutlined />} label={l("users")} collapsed={collapsed} />
           <Item to="/wallets" icon={<AccountBalanceWalletOutlined />} label={l("wallets")} collapsed={collapsed} />
+          {has("useIntegrations") && <Item to="/queue-integration" icon={<Extension />} label={l("queueIntegration")} collapsed={collapsed} />}
+          {has("useOpenAi") && <Item to="/prompts" icon={<SmartToy />} label={l("prompts")} collapsed={collapsed} />}
           {has("useExternalApi") && <Item to="/messages-api" icon={<CodeRounded />} label={l("messagesAPI")} collapsed={collapsed} />}
           <Item to="/financeiro" icon={<AttachMoney />} label={l("financeiro")} collapsed={collapsed} />
           <Item to="/settings" icon={<SettingsOutlined />} label={l("settings")} collapsed={collapsed} />
