@@ -7,7 +7,8 @@ import Whatsapp from "../../models/Whatsapp.js";
 import logger from "../../utils/logger.js";
 
 // WhatsApp API Oficial (Meta Cloud API): phone_number_id + send_token
-const GRAPH = "https://graph.facebook.com/v21.0";
+// META_GRAPH_URL permite apontar para um mock em testes locais
+const GRAPH = process.env.META_GRAPH_URL || "https://graph.facebook.com/v21.0";
 
 const getConnection = async (ticket: Ticket): Promise<Whatsapp> => {
   const whatsapp = await Whatsapp.findByPk(ticket.whatsappId);

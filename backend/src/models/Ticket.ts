@@ -55,10 +55,15 @@ class Ticket extends Model {
   @Column({ type: DataType.INTEGER }) integrationId: number;
   @Column({ type: DataType.STRING }) typebotSessionId: string;
   @Column({ type: DataType.BOOLEAN, defaultValue: false }) typebotStatus: boolean;
+  // Flow Builder: lastFlowId = último fluxo executado, flowStopped = fluxo em execução,
+  // flowNodeId = nó aguardando resposta, dataWebhook = variáveis do fluxo, flowWebhook = fluxo ativo
   @Column({ type: DataType.INTEGER }) lastFlowId: number;
   @Column({ type: DataType.INTEGER }) flowStopped: number;
+  @Column({ type: DataType.STRING }) flowNodeId: string;
   @Column({ type: DataType.JSONB }) dataWebhook: any;
   @Column({ type: DataType.BOOLEAN, defaultValue: false }) flowWebhook: boolean;
+  // Talk.Ai em uso no ticket (nó openai / prompt da fila)
+  @Column({ type: DataType.INTEGER }) promptId: number;
   @Column({ type: DataType.DATE }) imported: Date;
   @Column({ type: DataType.DATE }) lgpdSendMessageAt: Date;
   @Column({ type: DataType.DATE }) lgpdAcceptedAt: Date;

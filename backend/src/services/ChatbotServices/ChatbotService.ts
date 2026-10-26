@@ -14,6 +14,11 @@ import { getSettings } from "../../helpers/DefaultSettings.js";
 import { isWithinSchedule, isInCollectiveVacation } from "../../helpers/Schedules.js";
 import ShowTicketService from "../TicketServices/ShowTicketService.js";
 import { createTicketLog, emitTicketUpdate } from "../TicketServices/TicketEvents.js";
+import QueueIntegration from "../../models/QueueIntegration.js";
+import Prompt from "../../models/Prompt.js";
+import FlowCampaign from "../../models/FlowCampaign.js";
+import { continueFlow, startFlow } from "../FlowBuilderServices/FlowExecutor.js";
+import { activateIntegration, activatePrompt, handleIntegrationMessage } from "../IntegrationServices/IntegrationService.js";
 import logger from "../../utils/logger.js";
 
 const BACK = "#";
@@ -64,8 +69,21 @@ const optionsMenu = (message: string, options: QueueOption[], withBack: boolean)
 const rootOptions = (queueId: number): Promise<QueueOption[]> =>
   QueueOption.findAll({ where: { queueId, parentId: null }, order: [["option", "ASC"]] });
 
-// Entra numa fila: saudação da fila + menu de opções (se houver)
-const enterQueue = async (ticket: Ticket, queue: Queue, settings: Record<string, string>): Promise<Ticket> => {
+// Integração da fila (queueIntegration) ou prompt Talk.Ai da fila
+const startQueueAutomation = async (ticket: Ticket, queue: Queue, body: string): Promise<boolean> => {
+  if (queue.integrationId) {
+    const integration = await QueueIntegration.findOne({ where: { id: queue.integrationId, companyId: ticket.companyId } });
+    if (integration && await activateIntegration(ticket, integration, body)) return true;
+  }
+  if (queue.promptId) {
+    const prompt = await Prompt.findOne({ where: { id: queue.promptId, companyId: ticket.companyId } });
+    if (prompt) return activatePrompt(ticket, prompt, body);
+  }
+  return false;
+};
+
+// Entra numa fila: saudação da fila + menu de opções (se houver) ou integração da fila
+export const enterQueue = async (ticket: Ticket, queue: Queue, settings: Record<string, string>, body = ""): Promise<Ticket> => {
   const options = await rootOptions(queue.id);
   const randomUser = settings.userRandom === "enabled" ? await pickRandomUser(queue.id) : null;
   ticket = await updateAndEmit(ticket, {
@@ -82,6 +100,11 @@ const enterQueue = async (ticket: Ticket, queue: Queue, settings: Record<string,
     if (queue.outOfHoursMessage) await sendBot(ticket, queue.outOfHoursMessage);
     await ticket.update({ isOutOfHour: true });
     return ticket;
+  }
+
+  if (queue.integrationId || queue.promptId) {
+    if (queue.greetingMessage) await sendBot(ticket, queue.greetingMessage);
+    if (await startQueueAutomation(ticket, queue, body)) return ShowTicketService(ticket.id, ticket.companyId);
   }
 
   if (options.length > 0) {
@@ -117,13 +140,13 @@ const verifyQueue = async (
     if (settings.sendGreetingMessageOneQueues === "enabled" && whatsapp.greetingMessage) {
       await sendBot(ticket, whatsapp.greetingMessage);
     }
-    await enterQueue(ticket, queues[0], settings);
+    await enterQueue(ticket, queues[0], settings, body);
     return;
   }
 
   const choice = queues[Number(body.trim()) - 1];
   if (/^\d+$/.test(body.trim()) && choice) {
-    await enterQueue(ticket, choice, settings);
+    await enterQueue(ticket, choice, settings, body);
     return;
   }
 
@@ -192,7 +215,14 @@ const handleQueueOptions = async (
         if (queue) await enterQueue(ticket, queue, settings);
       }
       return;
-    case "integration":
+    case "integration": {
+      const integration = selected.integrationId
+        ? await QueueIntegration.findOne({ where: { id: selected.integrationId, companyId: ticket.companyId } })
+        : null;
+      const updated = await updateAndEmit(ticket, { chatbot: false, queueOptionId: selected.id });
+      if (integration) await activateIntegration(updated, integration, "");
+      return;
+    }
     case "file":
       await updateAndEmit(ticket, { chatbot: false, queueOptionId: selected.id });
       return;
@@ -305,9 +335,36 @@ export const handleIncomingMessage = async (ticket: Ticket, contact: Contact, bo
       return;
     }
 
+    // Fluxo em execução (Flow Builder): resposta a menu/pergunta
+    if (ticket.flowWebhook && ticket.status === "chatbot" && await continueFlow(ticket, body)) return;
+
     if (contact.disableBot || ticket.userId || ticket.status === "open") return;
 
+    // Conversa dentro de uma integração (Typebot, Dialogflow, n8n, webhook, OpenAI)
+    if (ticket.useIntegration && await handleIntegrationMessage(ticket, body)) return;
+
+    // Campanha de frase (flowcampaign): a frase dispara o fluxo
+    const phrase = body.trim().toLowerCase();
+    if (phrase) {
+      const campaigns = await FlowCampaign.findAll({ where: { companyId: ticket.companyId, whatsappId: whatsapp.id, status: true } });
+      const match = campaigns.find(c => c.phrase.trim().toLowerCase() === phrase);
+      if (match && await startFlow(ticket, match.flowId)) return;
+    }
+
     if (!ticket.queueId) {
+      // Fluxo de boas-vindas da conexão (só na primeira interação do ticket)
+      if (whatsapp.flowIdWelcome && !ticket.lastFlowId && ticket.amountUsedBotQueues === 0) {
+        if (await startFlow(ticket, whatsapp.flowIdWelcome)) return;
+      }
+      // Integração da conexão
+      if (whatsapp.integrationId && !ticket.integrationId) {
+        const integration = await QueueIntegration.findOne({ where: { id: whatsapp.integrationId, companyId: ticket.companyId } });
+        if (integration && await activateIntegration(ticket, integration, body)) return;
+      }
+      if (whatsapp.promptId && !ticket.promptId) {
+        const prompt = await Prompt.findOne({ where: { id: whatsapp.promptId, companyId: ticket.companyId } });
+        if (prompt && await activatePrompt(ticket, prompt, body)) return;
+      }
       await verifyQueue(ticket, whatsapp, body, settings);
       return;
     }
