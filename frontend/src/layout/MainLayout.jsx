@@ -20,6 +20,7 @@ import { useColorMode } from "../context/ColorModeContext";
 import { BACKEND_URL } from "../services/api";
 import api from "../services/api";
 import { i18n } from "../translate/i18n";
+import { SHOW_BILLING } from "../config/features";
 
 const DRAWER = 248;
 const DRAWER_COLLAPSED = 68;
@@ -114,7 +115,7 @@ const MainLayout = ({ children }) => {
             )}
             <Typography sx={{ flex: 1, fontSize: 14 }} noWrap>
               {t("mainDrawer.appBar.user.message")} <b>{firstName}</b>, {t("mainDrawer.appBar.user.messageEnd")} <b>{user?.company?.name ?? APP_NAME}</b>
-              {user?.company?.dueDate && !user?.super && (
+              {SHOW_BILLING && user?.company?.dueDate && !user?.super && (
                 <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1, display: { xs: "none", lg: "inline" } }}>
                   ({t("mainDrawer.appBar.user.active")} {new Date(`${user.company.dueDate}T12:00:00`).toLocaleDateString("pt-BR")})
                 </Typography>

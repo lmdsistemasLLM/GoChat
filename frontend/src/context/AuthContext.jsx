@@ -6,6 +6,7 @@ import api, { getToken, onAuthLost, setToken } from "../services/api";
 import { disconnectSocket, getSocket } from "../services/socket";
 import toastError from "../errors/toastError";
 import { i18n } from "../translate/i18n";
+import { SHOW_BILLING } from "../config/features";
 
 const AuthContext = createContext(null);
 
@@ -61,7 +62,7 @@ export const AuthProvider = ({ children }) => {
 
   const warnDueDate = u => {
     const due = u?.company?.dueDate;
-    if (!due || u.super) return;
+    if (!SHOW_BILLING || !due || u.super) return;
     const days = differenceInCalendarDays(parseISO(due), new Date());
     if (days < 0) return;
     if (days === 0) toast.warn(i18n.t("auth.dueDate.expirationToday"));
@@ -77,7 +78,7 @@ export const AuthProvider = ({ children }) => {
       setIsAuth(true);
       toast.success(i18n.t("auth.toasts.success"));
       warnDueDate(data.user);
-      const overdue = data.user?.company?.dueDate && !data.user.super && differenceInCalendarDays(parseISO(data.user.company.dueDate), new Date()) < 0;
+      const overdue = SHOW_BILLING && data.user?.company?.dueDate && !data.user.super && differenceInCalendarDays(parseISO(data.user.company.dueDate), new Date()) < 0;
       history.push(overdue ? "/financeiro-aberto" : data.user.showDashboard === "enabled" || data.user.profile === "admin" ? "/" : "/tickets");
     } catch (err) {
       toastError(err);

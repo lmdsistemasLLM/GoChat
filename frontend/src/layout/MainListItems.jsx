@@ -29,6 +29,7 @@ import ExpandMore from "@mui/icons-material/ExpandMore";
 import DevicesOther from "@mui/icons-material/DevicesOther";
 import CampaignIcon from "@mui/icons-material/Campaign";
 import { useAuth } from "../context/AuthContext";
+import { SHOW_API_MENU, SHOW_BILLING } from "../config/features";
 import { getSocket } from "../services/socket";
 
 const Item = ({ to, icon, label, collapsed, badge }) => {
@@ -127,8 +128,8 @@ const MainListItems = ({ collapsed }) => {
           <Item to="/queues" icon={<AccountTreeOutlined />} label={l("queues")} collapsed={collapsed} />
           <Item to="/users" icon={<PeopleAltOutlined />} label={l("users")} collapsed={collapsed} />
           <Item to="/wallets" icon={<AccountBalanceWalletOutlined />} label={l("wallets")} collapsed={collapsed} />
-          {has("useExternalApi") && <Item to="/messages-api" icon={<CodeRounded />} label={l("messagesAPI")} collapsed={collapsed} />}
-          <Item to="/financeiro" icon={<AttachMoney />} label={l("financeiro")} collapsed={collapsed} />
+          {SHOW_API_MENU && has("useExternalApi") && <Item to="/messages-api" icon={<CodeRounded />} label={l("messagesAPI")} collapsed={collapsed} />}
+          {SHOW_BILLING && <Item to="/financeiro" icon={<AttachMoney />} label={l("financeiro")} collapsed={collapsed} />}
           <Item to="/settings" icon={<SettingsOutlined />} label={l("settings")} collapsed={collapsed} />
         </>
       )}

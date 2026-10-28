@@ -15,6 +15,7 @@ import api from "../../services/api";
 import toastError from "../../errors/toastError";
 import useDebounce from "../../hooks/useDebounce";
 import { dateTime, money } from "../../utils/format";
+import { NO_BILLING_DUE_DATE, SHOW_BILLING } from "../../config/features";
 
 const RECURRENCES = ["monthly", "bimonthly", "quarterly", "semester", "yearly"];
 const FLAGS = ["useWhatsapp", "useFacebook", "useInstagram", "useCampaigns", "useSchedules", "useInternalChat", "useExternalApi", "useKanban", "useOpenAi", "useIntegrations"];
@@ -79,7 +80,7 @@ const CompanyDialog = ({ open, onClose, company, plans }) => {
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
   const save = async () => {
     try {
-      const payload = { ...form, dueDate: form.dueDate || null };
+      const payload = { ...form, dueDate: form.dueDate || (SHOW_BILLING ? null : NO_BILLING_DUE_DATE) };
       if (company?.id) {
         delete payload.password;
         await api.put(`/companies/${company.id}`, payload);
@@ -102,6 +103,7 @@ const CompanyDialog = ({ open, onClose, company, plans }) => {
           {!company?.id && <Grid item xs={12} sm={6}><TextField fullWidth size="small" type="password" label={t("companyModal.form.passwordDefault")} value={form.password} onChange={set("password")} helperText="Senha do usuário admin da empresa (mín. 6)" /></Grid>}
           <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("compaies.table.phone")} value={form.phone ?? ""} onChange={set("phone")} /></Grid>
           <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("compaies.table.document")} value={form.document ?? ""} onChange={set("document")} /></Grid>
+          {SHOW_BILLING && (<>
           <Grid item xs={12} sm={6}>
             <TextField fullWidth select size="small" label={t("compaies.table.plan")} value={form.planId ?? ""} onChange={set("planId")}>
               {plans.map(p => <MenuItem key={p.id} value={p.id}>{p.name} — {money(p.value)}</MenuItem>)}
@@ -114,6 +116,7 @@ const CompanyDialog = ({ open, onClose, company, plans }) => {
             </TextField>
           </Grid>
           <Grid item xs={12}><FormControlLabel control={<Switch checked={Boolean(form.status)} onChange={set("status")} />} label={t("compaies.table.active")} /></Grid>
+          </>)}
         </Grid>
       </DialogContent>
       <DialogActions>
@@ -164,16 +167,16 @@ const Companies = () => {
       }
     >
       <Section>
-        <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ px: 2, borderBottom: 1, borderColor: "divider" }}>
+        {SHOW_BILLING && <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ px: 2, borderBottom: 1, borderColor: "divider" }}>
           <Tab value="companies" label={t("settings.tabs.companies")} />
           <Tab value="plans" label={t("settings.tabs.plans")} />
-        </Tabs>
+        </Tabs>}
         <Box sx={{ overflowX: "auto" }}>
           {tab === "companies" ? (
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  {["ID", "name", "email", "phone", "plan", "value", "status", "dueDate", "recurrence", "lastLogin", "createdAt"].map(k => (
+                  {(SHOW_BILLING ? ["ID", "name", "email", "phone", "plan", "value", "status", "dueDate", "recurrence", "lastLogin", "createdAt"] : ["ID", "name", "email", "phone", "status", "lastLogin", "createdAt"]).map(k => (
                     <TableCell key={k}>{k === "ID" ? "ID" : t(`compaies.table.${k}`)}</TableCell>
                   ))}
                   <TableCell align="right">{t("compaies.table.actions")}</TableCell>
@@ -186,15 +189,15 @@ const Companies = () => {
                     <TableCell sx={{ fontWeight: 600 }}>{c.name}</TableCell>
                     <TableCell>{c.email}</TableCell>
                     <TableCell>{c.phone || "-"}</TableCell>
-                    <TableCell>{c.plan?.name ?? "-"}</TableCell>
-                    <TableCell>{money(c.plan?.value)}</TableCell>
+                    {SHOW_BILLING && <TableCell>{c.plan?.name ?? "-"}</TableCell>}
+                    {SHOW_BILLING && <TableCell>{money(c.plan?.value)}</TableCell>}
                     <TableCell><Chip size="small" color={c.status ? "success" : "default"} label={c.status ? t("compaies.table.yes") : t("compaies.table.no")} /></TableCell>
-                    <TableCell>{c.dueDate ? new Date(`${c.dueDate}T12:00:00`).toLocaleDateString("pt-BR") : "-"}</TableCell>
-                    <TableCell>{t(`compaies.table.${c.recurrence}`, c.recurrence)}</TableCell>
+                    {SHOW_BILLING && <TableCell>{c.dueDate ? new Date(`${c.dueDate}T12:00:00`).toLocaleDateString("pt-BR") : "-"}</TableCell>}
+                    {SHOW_BILLING && <TableCell>{t(`compaies.table.${c.recurrence}`, c.recurrence)}</TableCell>}
                     <TableCell>{c.lastLogin ? dateTime(c.lastLogin) : "-"}</TableCell>
                     <TableCell>{dateTime(c.createdAt)}</TableCell>
                     <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                      <Tooltip title={t("compaies.table.generateInvoice")}><IconButton size="small" onClick={() => run(() => api.post(`/companies/${c.id}/generate-invoice`), "Fatura gerada")} aria-label={t("compaies.table.generateInvoice")}><Receipt fontSize="small" /></IconButton></Tooltip>
+                      {SHOW_BILLING && <Tooltip title={t("compaies.table.generateInvoice")}><IconButton size="small" onClick={() => run(() => api.post(`/companies/${c.id}/generate-invoice`), "Fatura gerada")} aria-label={t("compaies.table.generateInvoice")}><Receipt fontSize="small" /></IconButton></Tooltip>}
                       <Tooltip title={t("pages.common.edit")}><IconButton size="small" onClick={() => setModal({ type: "company", company: c })} aria-label={t("pages.common.edit")}><Edit fontSize="small" /></IconButton></Tooltip>
                       {c.id !== 1 && <Tooltip title={t("pages.common.delete")}><IconButton size="small" onClick={() => setModal({ type: "deleteCompany", company: c })} aria-label={t("pages.common.delete")}><Delete fontSize="small" /></IconButton></Tooltip>}
                     </TableCell>
