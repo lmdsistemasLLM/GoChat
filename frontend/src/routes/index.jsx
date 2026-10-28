@@ -100,7 +100,7 @@ const AppRoutes = () => {
                   <Private exact path="/allConnections" component={AllConnections} allow={u => u.super} />
                   <Private exact path="/messages-api" component={MessagesAPI} allow={u => isAdmin(u) && plan(u, "useExternalApi")} />
                   <Private exact path="/reports" component={Reports} allow={isAdmin} />
-                  <Private exact path="/announcements" component={Announcements} allow={u => u.super} />
+                  <Private exact path="/announcements" component={Announcements} allow={isAdmin} />
                   <Private exact path="/helps" component={Helps} />
                   <Private exact path="/campaigns" component={Campaigns} allow={canCampaign} />
                   <Private exact path="/campaign/:campaignId/report" component={CampaignReport} allow={canCampaign} />

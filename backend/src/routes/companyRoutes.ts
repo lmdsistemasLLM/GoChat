@@ -1,7 +1,7 @@
-import { Router } from "express";
+import { Router, Request } from "express";
 import { Op } from "sequelize";
 import { addMonths, format } from "date-fns";
-import isAuth, { isSuper } from "../middleware/isAuth.js";
+import isAuth, { isAdmin, isSuper } from "../middleware/isAuth.js";
 import AppError from "../errors/AppError.js";
 import Company from "../models/Company.js";
 import Plan from "../models/Plan.js";
@@ -144,31 +144,57 @@ routes.post("/invoices/:id/payment-link", isAuth, async (req, res) => {
 });
 
 // ---------- Informativos ----------
-routes.get("/announcements/for-company", isAuth, async (_req, res) => {
-  res.json(await Announcement.findAll({ where: { status: true }, order: [["priority", "ASC"], ["createdAt", "DESC"]], limit: 20 }));
-});
+// Globais (super admin) vão para todas as empresas; os da empresa só para ela
+const emitAnnouncement = (record: Announcement, payload: Record<string, unknown>): void => {
+  if (record.isGlobal) getIO().of(/^\/\d+$/).emit("company-announcement", payload);
+  else emitToCompany(record.companyId, "company-announcement", payload);
+};
 
-routes.get("/announcements", isAuth, isSuper, async (_req, res) => {
-  res.json({ records: await Announcement.findAll({ order: [["createdAt", "DESC"]] }) });
-});
+// Super admin gerencia os globais; admin da empresa gerencia só os da própria empresa
+const manageableWhere = (user: Request["user"]) =>
+  user.super ? { isGlobal: true } : { isGlobal: false, companyId: user.companyId };
 
-routes.post("/announcements", isAuth, isSuper, async (req, res) => {
-  const record = await Announcement.create({ ...req.body, companyId: req.user.companyId });
-  getIO().of(/^\/\d+$/).emit("company-announcement", { action: "create", record });
-  res.json(record);
-});
-
-routes.put("/announcements/:id", isAuth, isSuper, async (req, res) => {
-  const record = await Announcement.findByPk(Number(req.params.id));
+const findManageable = async (id: number, user: Request["user"]): Promise<Announcement> => {
+  const record = await Announcement.findOne({ where: { id, ...manageableWhere(user) } });
   if (!record) throw new AppError("ERR_NOT_FOUND", 404);
-  await record.update(req.body);
-  getIO().of(/^\/\d+$/).emit("company-announcement", { action: "update", record });
+  return record;
+};
+
+const announcementData = (body: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(["priority", "title", "text", "status", "mediaPath", "mediaName"].filter(f => body[f] !== undefined).map(f => [f, body[f]]));
+
+// Sino de informativos: globais + os da empresa do usuário
+routes.get("/announcements/for-company", isAuth, async (req, res) => {
+  res.json(await Announcement.findAll({
+    where: { status: true, [Op.or]: [{ isGlobal: true }, { isGlobal: false, companyId: req.user.companyId }] },
+    order: [["priority", "ASC"], ["createdAt", "DESC"]],
+    limit: 20
+  }));
+});
+
+routes.get("/announcements", isAuth, isAdmin, async (req, res) => {
+  res.json({ records: await Announcement.findAll({ where: manageableWhere(req.user), order: [["createdAt", "DESC"]] }) });
+});
+
+routes.post("/announcements", isAuth, isAdmin, async (req, res) => {
+  const record = await Announcement.create({
+    ...announcementData(req.body), companyId: req.user.companyId, isGlobal: Boolean(req.user.super)
+  });
+  emitAnnouncement(record, { action: "create", record });
   res.json(record);
 });
 
-routes.delete("/announcements/:id", isAuth, isSuper, async (req, res) => {
-  await Announcement.destroy({ where: { id: Number(req.params.id) } });
-  getIO().of(/^\/\d+$/).emit("company-announcement", { action: "delete", id: Number(req.params.id) });
+routes.put("/announcements/:id", isAuth, isAdmin, async (req, res) => {
+  const record = await findManageable(Number(req.params.id), req.user);
+  await record.update(announcementData(req.body));
+  emitAnnouncement(record, { action: "update", record });
+  res.json(record);
+});
+
+routes.delete("/announcements/:id", isAuth, isAdmin, async (req, res) => {
+  const record = await findManageable(Number(req.params.id), req.user);
+  await record.destroy();
+  emitAnnouncement(record, { action: "delete", id: record.id });
   res.json({ message: "deleted" });
 });
 

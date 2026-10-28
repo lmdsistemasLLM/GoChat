@@ -127,6 +127,7 @@ const MainListItems = ({ collapsed }) => {
         <>
           <Item to="/queues" icon={<AccountTreeOutlined />} label={l("queues")} collapsed={collapsed} />
           <Item to="/users" icon={<PeopleAltOutlined />} label={l("users")} collapsed={collapsed} />
+          {!user?.super && <Item to="/announcements" icon={<Announcement />} label={l("annoucements")} collapsed={collapsed} />}
           <Item to="/wallets" icon={<AccountBalanceWalletOutlined />} label={l("wallets")} collapsed={collapsed} />
           {SHOW_API_MENU && has("useExternalApi") && <Item to="/messages-api" icon={<CodeRounded />} label={l("messagesAPI")} collapsed={collapsed} />}
           {SHOW_BILLING && <Item to="/financeiro" icon={<AttachMoney />} label={l("financeiro")} collapsed={collapsed} />}

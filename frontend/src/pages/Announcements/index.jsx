@@ -12,6 +12,7 @@ import { Page, Section, EmptyState } from "../../components/Page";
 import ConfirmationModal from "../../components/ConfirmationModal";
 import api from "../../services/api";
 import toastError from "../../errors/toastError";
+import { useAuth } from "../../context/AuthContext";
 
 const PRIORITY = { 1: ["high", "error"], 2: ["medium", "warning"], 3: ["low", "default"] };
 
@@ -19,6 +20,7 @@ const Announcements = () => {
   const { t } = useTranslation();
   const [records, setRecords] = useState([]);
   const [modal, setModal] = useState(null);
+  const { user } = useAuth();
 
   const load = () => api.get("/announcements").then(({ data }) => setRecords(data.records)).catch(toastError);
   useEffect(() => { load(); }, []);
@@ -52,6 +54,9 @@ const Announcements = () => {
     <Page
       title={t("announcements.title")}
       count={records.length}
+      subtitle={user?.super
+        ? "Informativos criados aqui aparecem para todas as empresas (avisos de manutenção e mudanças no sistema)."
+        : `Informativos criados aqui aparecem apenas para os usuários da ${user?.company?.name ?? "sua empresa"}.`}
       actions={<Button variant="contained" startIcon={<Add />} onClick={() => setModal({ type: "edit", record: { title: "", text: "", priority: 3, status: true } })}>{t("announcements.buttons.add")}</Button>}
     >
       <Section>
