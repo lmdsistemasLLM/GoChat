@@ -40,7 +40,7 @@ const readSign = () => {
   try { return localStorage.getItem("signOption") !== "false"; } catch { return true; }
 };
 
-const MessageInput = ({ ticket, replyTo, onCancelReply }) => {
+const MessageInput = ({ ticket, replyTo, onCancelReply, droppedFiles }) => {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [text, setText] = useState("");
@@ -59,6 +59,13 @@ const MessageInput = ({ ticket, replyTo, onCancelReply }) => {
   const fileRef = useRef(null);
   const timer = useRef(null);
   const recorder = useRef(null);
+
+  // Arquivos soltos sobre a conversa (Ticket.jsx)
+  useEffect(() => {
+    if (!droppedFiles?.files?.length) return;
+    setFiles(prev => [...prev, ...droppedFiles.files]);
+    inputRef.current?.focus();
+  }, [droppedFiles]);
 
   const canSend = ticket.status === "open" || (ticket.status === "group" && Boolean(ticket.userId)) || isPrivate;
 

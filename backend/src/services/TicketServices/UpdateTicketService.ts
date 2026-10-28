@@ -112,9 +112,14 @@ const UpdateTicketService = async ({ ticketData, ticketId, companyId, actingUser
     if (msgTransfer) {
       await sendText(ticket, msgTransfer, { isPrivate: true, userId: actingUserId, raw: true });
     }
-    if (settings.sendMsgTransfTicket === "enabled" && queueChanged && queueId) {
-      const queue = await Queue.findByPk(queueId);
-      if (queue) await safeSend(ticket, settings.transferMessage.replace("${queue.name}", queue.name));
+    // "Mensagem de transferência de setor/atendente": vale para troca de fila ou de atendente
+    if (settings.sendMsgTransfTicket === "enabled" && !ticket.isGroup && (queueChanged || userChanged)) {
+      const queue = await Queue.findByPk(queueChanged ? queueId! : ticket.queueId ?? -1);
+      const destUser = userChanged && userId ? await User.findByPk(userId, { attributes: ["name"] }) : null;
+      const text = (settings.transferMessage || "")
+        .replace(/\$\{queue\.name\}/g, queue?.name ?? "")
+        .replace(/\$\{user\.name\}/g, destUser?.name ?? "");
+      await safeSend(ticket, text);
     }
     await createTicketLog(ticket.id, "transfered", actingUserId, oldQueueId);
     if (userId) await createTicketLog(ticket.id, "receivedTransfer", userId, queueId ?? oldQueueId);

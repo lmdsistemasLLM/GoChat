@@ -24,6 +24,8 @@ const OPTIONS = [
   ["CheckMsgIsGroup", "settings.options.checkMsgIsGroup"],
   ["chatBotType", "settings.options.chatBotType", [["text", "bot.text"]]],
   ["acceptCallWhatsapp", "settings.options.acceptCallWhatsapp"],
+  ["callBusyEnabled", "settings.options.callBusyEnabled"],
+  ["leaveQueueEnabled", "settings.options.leaveQueueEnabled"],
   ["sendSignMessage", "settings.options.sendSignMessage"],
   ["sendGreetingMessageOneQueues", "settings.options.sendGreetingMessageOneQueues"],
   ["sendQueuePosition", "settings.options.sendQueuePosition"],
@@ -41,6 +43,8 @@ const MESSAGES = [
   ["transferMessage", "settings.customMessages.transferMessage"],
   ["greetingAcceptedMessage", "settings.customMessages.greetingAcceptedMessage"],
   ["AcceptCallWhatsappMessage", "settings.customMessages.AcceptCallWhatsappMessage"],
+  ["callBusyMessage", "settings.customMessages.callBusyMessage"],
+  ["leaveQueueMessage", "settings.customMessages.leaveQueueMessage"],
   ["sendQueuePositionMessage", "settings.customMessages.sendQueuePositionMessage"]
 ];
 
@@ -160,8 +164,9 @@ const Settings = () => {
           {tab === "messages" && (
             <Stack spacing={2.5}>
               {MESSAGES.map(([key, label]) => <TextSetting key={key} k={key} label={`settings.${label}`} settings={settings} onSave={update} />)}
+              <TextSetting k="leaveQueueKeyword" label="settings.settings.customMessages.leaveQueueKeyword" multiline={false} settings={settings} onSave={update} />
               <Typography variant="caption" color="text.secondary">
-                Variáveis: {"{{name}}"}, {"{{firstName}}"}, {"{{user}}"}, {"{{greeting}}"}, {"{{protocol}}"}, {"{{position}}"} (posição na fila) e {"${queue.name}"} (fila destino).
+                Variáveis: {"{{name}}"}, {"{{firstName}}"}, {"{{user}}"}, {"{{greeting}}"}, {"{{protocol}}"}, {"{{position}}"} (posição na fila) e {"${queue.name}"} / {"${user.name}"} (fila e atendente de destino, na mensagem de transferência).
               </Typography>
             </Stack>
           )}

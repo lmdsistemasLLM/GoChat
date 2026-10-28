@@ -13,6 +13,7 @@ import { formatBody } from "../../helpers/FormatBody.js";
 import { getSettings } from "../../helpers/DefaultSettings.js";
 import { isWithinSchedule, isInCollectiveVacation } from "../../helpers/Schedules.js";
 import ShowTicketService from "../TicketServices/ShowTicketService.js";
+import UpdateTicketService from "../TicketServices/UpdateTicketService.js";
 import { createTicketLog, emitTicketUpdate } from "../TicketServices/TicketEvents.js";
 import logger from "../../utils/logger.js";
 
@@ -32,6 +33,18 @@ const updateAndEmit = async (ticket: Ticket, data: Record<string, unknown>): Pro
 
 const sendBot = (ticket: Ticket, text: string): Promise<unknown> =>
   sendText(ticket, formatBody(text, ticket), { raw: true });
+
+// "Sair da fila": antes de ser atendido (aguardando/chatbot, sem atendente) o contato envia a
+// palavra-chave configurada e o atendimento é encerrado, com mensagem de confirmação opcional
+const handleLeaveQueue = async (ticket: Ticket, body: string, settings: Record<string, string>): Promise<boolean> => {
+  if (settings.leaveQueueEnabled !== "enabled" || ticket.isGroup) return false;
+  if (ticket.status === "open" || ticket.userId) return false;
+  const keyword = (settings.leaveQueueKeyword || "#sair").trim().toLowerCase();
+  if (!keyword || body.trim().toLowerCase() !== keyword) return false;
+  if (settings.leaveQueueMessage?.trim()) await sendBot(ticket, settings.leaveQueueMessage).catch(() => undefined);
+  await UpdateTicketService({ ticketData: { status: "closed", sendFarewellMessage: false }, ticketId: ticket.id, companyId: ticket.companyId });
+  return true;
+};
 
 // Posição do ticket entre os pendentes da fila
 const sendQueuePosition = async (ticket: Ticket, settings: Record<string, string>): Promise<void> => {
@@ -289,6 +302,8 @@ export const handleIncomingMessage = async (ticket: Ticket, contact: Contact, bo
 
     if (await handleLgpd(ticket, contact, body, settings)) return;
     ticket = await reloadTicket(ticket);
+
+    if (await handleLeaveQueue(ticket, body, settings)) return;
 
     // Férias coletivas
     if (isInCollectiveVacation(whatsapp.collectiveVacationStart, whatsapp.collectiveVacationEnd)) {

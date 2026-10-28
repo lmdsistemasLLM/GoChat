@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useHistory } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { Box, CircularProgress, Drawer, useMediaQuery, useTheme } from "@mui/material";
+import { Box, CircularProgress, Drawer, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
+import UploadFile from "@mui/icons-material/UploadFile";
 import TicketHeader from "./TicketHeader";
 import MessagesList from "./MessagesList";
 import MessageInput from "./MessageInput";
@@ -22,6 +23,9 @@ const Ticket = ({ ticketId }) => {
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [replyTo, setReplyTo] = useState(null);
+  const [dragging, setDragging] = useState(false);
+  const [dropped, setDropped] = useState(null);
+  const dragDepth = useRef(0);
 
   const load = useCallback(async () => {
     try {
@@ -62,16 +66,64 @@ const Ticket = ({ ticketId }) => {
     };
   }, [user?.companyId, ticket?.id, ticket?.contactId, history, t]);
 
+  // Arrastar arquivos da área de trabalho para a conversa: anexa no campo de mensagem
+  const hasFiles = e => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+  const onDragEnter = e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth.current += 1;
+    setDragging(true);
+  };
+  const onDragOver = e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  };
+  const onDragLeave = e => {
+    if (!hasFiles(e)) return;
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDragging(false);
+  };
+  const onDrop = e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth.current = 0;
+    setDragging(false);
+    const files = Array.from(e.dataTransfer.files ?? []);
+    if (files.length) setDropped({ files, at: Date.now() });
+  };
+
   if (loading || !ticket) {
     return <Box sx={{ flex: 1, display: "grid", placeItems: "center" }}><CircularProgress /></Box>;
   }
 
   return (
     <Box sx={{ display: "flex", flex: 1, minHeight: 0 }}>
-      <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+      <Box
+        sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, position: "relative" }}
+        onDragEnter={onDragEnter}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+      >
         <TicketHeader ticket={ticket} onOpenContact={() => setDrawerOpen(o => !o)} onTicketChange={setTicket} />
         <MessagesList ticket={ticket} onReply={setReplyTo} />
-        <MessageInput ticket={ticket} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} />
+        <MessageInput ticket={ticket} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} droppedFiles={dropped} />
+        {dragging && (
+          <Box
+            aria-hidden
+            sx={{
+              position: "absolute", inset: 8, zIndex: 5, pointerEvents: "none", borderRadius: 2,
+              border: "2px dashed", borderColor: "primary.main", bgcolor: "action.hover",
+              display: "grid", placeItems: "center", backdropFilter: "blur(1px)"
+            }}
+          >
+            <Stack alignItems="center" spacing={1} sx={{ color: "primary.main" }}>
+              <UploadFile sx={{ fontSize: 48 }} />
+              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Solte os arquivos para anexar</Typography>
+            </Stack>
+          </Box>
+        )}
       </Box>
       {wide ? (
         drawerOpen && (

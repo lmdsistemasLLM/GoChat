@@ -76,6 +76,21 @@ const ptExtra = {
     invalid: "Inválido",
     valid: "Válido"
   },
+  settings: {
+    settings: {
+      options: {
+        acceptCallWhatsapp: "Rejeitar ligações e informar que não aceita ligação",
+        callBusyEnabled: "Ligações liberadas: recusar nova ligação quando já estiver em uma (mensagem de ligação em andamento)",
+        leaveQueueEnabled: "Permitir que o cliente saia da fila antes de ser atendido"
+      },
+      customMessages: {
+        AcceptCallWhatsappMessage: "Mensagem ao rejeitar ligações",
+        callBusyMessage: "Mensagem de ligação em andamento (enviada ao recusar a nova ligação)",
+        leaveQueueMessage: "Mensagem ao sair da fila",
+        leaveQueueKeyword: "Palavra para sair da fila (ex.: #sair)"
+      }
+    }
+  },
   pages: {
     dashboard: {
       subtitle: "Visão geral do desempenho e atividades do sistema",
