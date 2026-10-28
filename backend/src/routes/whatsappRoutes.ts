@@ -154,13 +154,39 @@ routes.put("/whatsapp/:whatsappId", isAuth, async (req, res) => {
   res.json(full);
 });
 
+// Contatos, usuários, agendamentos, campanhas etc. guardam a conexão sem ON DELETE: desvincula
+// (SET NULL) antes de excluir, senão o Postgres recusa e a tela mostra "Erro interno".
+// Tickets da conexão são apagados em cascata (com mensagens), como no Whaticket.
+const destroyWhatsapp = async (whatsapp: Whatsapp): Promise<void> => {
+  const sequelize = Whatsapp.sequelize!;
+  await sequelize.transaction(async transaction => {
+    const replacements = { id: whatsapp.id };
+    const [refs] = await sequelize.query(
+      `SELECT c.conrelid::regclass::text AS tbl, a.attname AS col
+         FROM pg_constraint c
+         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+        WHERE c.contype = 'f' AND c.confrelid = '"Whatsapps"'::regclass AND c.confdeltype IN ('a', 'r')`,
+      { transaction }
+    ) as [{ tbl: string; col: string }[], unknown];
+    for (const { tbl, col } of refs) {
+      await sequelize.query(`UPDATE ${tbl} SET "${col}" = NULL WHERE "${col}" = :id`, { replacements, transaction });
+    }
+    // Agendamentos apontam para tickets que serão apagados em cascata
+    await sequelize.query(
+      `UPDATE "Schedules" SET "ticketId" = NULL WHERE "ticketId" IN (SELECT id FROM "Tickets" WHERE "whatsappId" = :id)`,
+      { replacements, transaction }
+    );
+    await whatsapp.destroy({ transaction });
+  });
+};
+
 routes.delete("/whatsapp/:whatsappId", isAuth, isAdmin, async (req, res) => {
   const whatsapp = await findWhatsapp(Number(req.params.whatsappId), req.user.companyId);
   const ticketCount = await Ticket.count({ where: { whatsappId: whatsapp.id, status: { [Op.in]: ["open", "pending"] } } });
   if (ticketCount > 0) throw new AppError("ERR_WAPP_HAS_OPEN_TICKETS");
   if (hasWbot(whatsapp.id)) await removeWbot(whatsapp.id, true);
   deleteSessionFiles(whatsapp.id);
-  await whatsapp.destroy();
+  await destroyWhatsapp(whatsapp);
   emitToCompany(req.user.companyId, `company-${req.user.companyId}-whatsapp`, { action: "delete", whatsappId: whatsapp.id });
   res.json({ message: "Whatsapp deleted." });
 });
