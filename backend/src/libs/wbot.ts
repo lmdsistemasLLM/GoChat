@@ -71,6 +71,12 @@ interface InitOptions {
 
 export const initWASocket = async (whatsapp: Whatsapp, options: InitOptions = {}): Promise<Session> => {
   const { id, companyId } = whatsapp;
+  // Nunca dois sockets para o mesmo número: o WhatsApp derruba um ("replaced") e eles entram em loop
+  const previous = sessions.get(id);
+  if (previous) {
+    sessions.delete(id);
+    try { previous.end(undefined); } catch { /* já fechado */ }
+  }
   const { state, saveCreds } = await useMultiFileAuthState(sessionPath(id));
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined as any }));
 
@@ -94,6 +100,9 @@ export const initWASocket = async (whatsapp: Whatsapp, options: InitOptions = {}
 
   sock.ev.on("connection.update", async update => {
     const { connection, lastDisconnect, qr } = update;
+    // Socket antigo (substituído por reinício/reconexão): seus eventos não podem mexer na sessão atual,
+    // senão o "close" dele apaga a sessão nova e dispara outra reconexão, e as duas se derrubam em loop
+    if (sessions.get(id) !== sock) return;
     await whatsapp.reload().catch(() => undefined);
 
     if (qr) {
@@ -149,6 +158,7 @@ export const initWASocket = async (whatsapp: Whatsapp, options: InitOptions = {}
         emitSession(whatsapp);
         setTimeout(() => {
           reconnecting.delete(id);
+          if (sessions.has(id)) return; // já foi reaberta (ex.: Reiniciar Conexões)
           initWASocket(whatsapp, options).catch(err => logger.error({ err, id }, "Falha ao reconectar"));
         }, statusCode === DisconnectReason.restartRequired ? 500 : 3000);
       }

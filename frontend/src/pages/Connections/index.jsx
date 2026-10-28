@@ -24,7 +24,8 @@ import ConfirmationModal from "../../components/ConfirmationModal";
 import api from "../../services/api";
 import toastError from "../../errors/toastError";
 import useCompanySocket from "../../hooks/useCompanySocket";
-import { dateTime, formatPhone } from "../../utils/format";
+import { dateTime, formatPhone } from "../../utils/format";
+import { SHOW_WHATSAPP_OFICIAL } from "../../config/features";
 
 const SUPPORT = import.meta.env.REACT_APP_NUMBER_SUPPORT;
 
@@ -190,10 +191,10 @@ const Connections = () => {
               {t("connections.callSupport")}
             </Button>
           )}
-          <Button variant="contained" startIcon={<Add />} onClick={e => setNewMenu(e.currentTarget)}>{t("connections.newConnection")}</Button>
+          <Button variant="contained" startIcon={<Add />} onClick={e => (SHOW_WHATSAPP_OFICIAL ? setNewMenu(e.currentTarget) : setModal({ type: "edit" }))}>{t("connections.newConnection")}</Button>
           <Menu anchorEl={newMenu} open={Boolean(newMenu)} onClose={() => setNewMenu(null)}>
             <MenuItem onClick={() => { setNewMenu(null); setModal({ type: "edit" }); }}><WhatsApp sx={{ mr: 1, color: "#25D366" }} /> WhatsApp (QR Code)</MenuItem>
-            <MenuItem onClick={() => { setNewMenu(null); setModal({ type: "edit", oficial: true }); }}><Verified sx={{ mr: 1, color: "#25D366" }} /> WhatsApp API Oficial</MenuItem>
+            {SHOW_WHATSAPP_OFICIAL && <MenuItem onClick={() => { setNewMenu(null); setModal({ type: "edit", oficial: true }); }}><Verified sx={{ mr: 1, color: "#25D366" }} /> WhatsApp API Oficial</MenuItem>}
           </Menu>
         </>
       }
