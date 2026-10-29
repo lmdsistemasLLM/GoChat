@@ -137,7 +137,7 @@ export const signup = async (req: Request, res: Response): Promise<Response> => 
   const company = await Company.create({
     name: data.companyName,
     email: data.email.toLowerCase(),
-    phone: data.phone.replace(/D/g, ""),
+    phone: data.phone.replace(/\D/g, ""),
     document: data.document?.replace(/\D/g, ""),
     planId: plan.id,
     status: true,

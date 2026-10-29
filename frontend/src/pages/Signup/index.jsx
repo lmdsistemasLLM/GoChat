@@ -16,12 +16,12 @@ const schema = Yup.object({
   password: Yup.string().min(5, "Mínimo de 5 caracteres").required("Obrigatório"),
   phone: Yup.string()
     .required("Obrigatório")
-    .test("phone", "Informe DDD + número", v => [10, 11].includes(String(v ?? "").replace(/D/g, "").length))
+    .test("phone", "Informe DDD + número", v => [10, 11].includes(String(v ?? "").replace(/\D/g, "").length))
 });
 
 // (32) 99821-7641 ou (32) 9821-7641
 const maskPhone = value => {
-  const d = String(value ?? "").replace(/D/g, "").slice(0, 11);
+  const d = String(value ?? "").replace(/\D/g, "").slice(0, 11);
   if (d.length <= 2) return d.length ? `(${d}` : "";
   const ddd = `(${d.slice(0, 2)}) `;
   const rest = d.slice(2);
@@ -48,7 +48,7 @@ const Signup = () => {
           return;
         }
       }
-      await openApi.post("/auth/signup", { ...values, phone: values.phone.replace(/D/g, "") });
+      await openApi.post("/auth/signup", { ...values, phone: values.phone.replace(/\D/g, "") });
       toast.success(t("signup.toasts.success"));
       history.push("/login");
     } catch (err) {
