@@ -23,6 +23,7 @@ import { companyFolder } from "../../config/upload.js";
 import CreateOrUpdateContactService from "../ContactServices/CreateOrUpdateContactService.js";
 import { handleCampaignConfirmation } from "../CampaignServices/CampaignService.js";
 import FindOrCreateTicketService from "../TicketServices/FindOrCreateTicketService.js";
+import ShowTicketService from "../TicketServices/ShowTicketService.js";
 import CreateMessageService, { messageIncludes, updateTicketLastMessage } from "../MessageServices/CreateMessageService.js";
 import { sendText } from "../MessageServices/SendMessageService.js";
 import { handleIncomingMessage } from "../ChatbotServices/ChatbotService.js";
@@ -273,26 +274,27 @@ const handleAck = async (key: proto.IMessageKey, status: number, companyId: numb
   emitToCompany(companyId, `company-${companyId}-appMessage`, { action: "update", message });
 };
 
-// Ligações atendidas por conexão (para "ligação em andamento"). O WhatsApp avisa os aparelhos
-// conectados quando a ligação é atendida (accept) e encerrada (terminate/reject/timeout).
-const CALL_MAX_MS = 3 * 60 * 60 * 1000; // segurança: descarta registros com mais de 3h
-const activeCalls = new Map<number, Map<string, number>>();
+// Ligações recebidas (por id), para saber o ticket e se fomos nós que recusamos.
+// Observação: o WhatsApp não avisa os aparelhos conectados quando uma ligação atendida no celular
+// termina (só manda accept + terminate imediato), então não dá para detectar "em ligação" sozinho.
+// O sinal confiável é o "reject" que chega quando o atendente recusa a ligação no celular.
+interface TrackedCall { ticketId: number; systemRejected: boolean; at: number }
+const trackedCalls = new Map<string, TrackedCall>();
+const CALL_TTL_MS = 10 * 60 * 1000;
 
-const trackCall = (whatsappId: number, callId: string, status: string): void => {
-  const calls = activeCalls.get(whatsappId) ?? new Map<string, number>();
-  activeCalls.set(whatsappId, calls);
-  if (status === "accept") calls.set(callId, Date.now());
-  else if (status === "terminate" || status === "reject" || status === "timeout") calls.delete(callId);
+const pruneCalls = (): void => {
+  for (const [id, c] of trackedCalls) if (Date.now() - c.at > CALL_TTL_MS) trackedCalls.delete(id);
 };
 
-const hasActiveCall = (whatsappId: number, exceptCallId: string): boolean => {
-  const calls = activeCalls.get(whatsappId);
-  if (!calls) return false;
-  for (const [id, since] of calls) {
-    if (Date.now() - since > CALL_MAX_MS) calls.delete(id);
-    else if (id !== exceptCallId) return true;
-  }
-  return false;
+// Quem liga vem como LID (ex.: 51844701262026@lid). Usa o contato que já tem esse jid, ou o número
+// real (callerPn) quando o WhatsApp envia; só cria contato pelo LID em último caso.
+const resolveCallContact = async (call: { from: string; callerPn?: string }, whatsapp: Whatsapp): Promise<Contact> => {
+  const jid = jidNormalizedUser(call.from);
+  const existing = await Contact.findOne({ where: { remoteJid: jid, companyId: whatsapp.companyId } });
+  if (existing) return existing;
+  const pn = call.callerPn ? jidNormalizedUser(call.callerPn).split("@")[0].replace(/\D/g, "") : "";
+  const number = pn || jid.split("@")[0];
+  return CreateOrUpdateContactService({ name: number, number, remoteJid: jid, companyId: whatsapp.companyId, whatsappId: whatsapp.id });
 };
 
 export const wbotMessageListener = (wbot: Session, whatsapp: Whatsapp): void => {
@@ -317,40 +319,46 @@ export const wbotMessageListener = (wbot: Session, whatsapp: Whatsapp): void => 
 
   // Ligações:
   // - "Rejeitar ligações" (acceptCallWhatsapp) habilitado: recusa toda ligação e envia AcceptCallWhatsappMessage;
-  // - desabilitado: a ligação toca normalmente no celular. Se "Mensagem de ligação em andamento"
-  //   (callBusyEnabled) estiver habilitada e já houver uma ligação atendida, a nova é recusada e o
-  //   contato recebe callBusyMessage.
+  // - desabilitado: a ligação toca normalmente no celular. Com "ligação em andamento" (callBusyEnabled)
+  //   habilitado, quando o atendente recusa a ligação no celular o contato recebe callBusyMessage.
   wbot.ev.on("call", async calls => {
     const settings = await getSettings(whatsapp.companyId);
+    pruneCalls();
     for (const call of calls) {
-      logger.info({ whatsappId: whatsapp.id, callId: call.id, status: call.status, from: call.from }, "Evento de ligação");
-      trackCall(whatsapp.id, call.id, call.status);
-      if (call.status !== "offer") continue;
-      const jid = call.from;
-      const number = jidNormalizedUser(jid).split("@")[0];
-      const rejectAll = settings.acceptCallWhatsapp === "enabled";
-      const busy = !rejectAll && settings.callBusyEnabled === "enabled" && hasActiveCall(whatsapp.id, call.id);
+      logger.info({ whatsappId: whatsapp.id, callId: call.id, status: call.status, from: call.from, callerPn: call.callerPn }, "Evento de ligação");
       try {
-        const contact = await CreateOrUpdateContactService({ name: number, number, remoteJid: jid, companyId: whatsapp.companyId, whatsappId: whatsapp.id });
-        const { ticket } = await FindOrCreateTicketService({ contact, whatsapp, unreadMessages: 1, companyId: whatsapp.companyId });
-        const when = format(new Date(), "HH:mm");
-        await CreateMessageService({
-          wid: call.id,
-          ticketId: ticket.id,
-          contactId: contact.id,
-          body: rejectAll || busy ? `Chamada de voz/vídeo recusada às ${when}` : `Chamada de voz/vídeo recebida às ${when}`,
-          fromMe: false,
-          mediaType: "call_log",
-          channel: "whatsapp"
-        }, whatsapp.companyId);
-        if (rejectAll || busy) {
-          await wbot.rejectCall(call.id, call.from).catch(() => undefined);
-          trackCall(whatsapp.id, call.id, "reject");
-          const text = rejectAll ? settings.AcceptCallWhatsappMessage : settings.callBusyMessage;
-          if (text?.trim()) await sendText(ticket, text, { raw: true });
+        if (call.status === "offer") {
+          const rejectAll = settings.acceptCallWhatsapp === "enabled";
+          const contact = await resolveCallContact(call, whatsapp);
+          const { ticket } = await FindOrCreateTicketService({ contact, whatsapp, unreadMessages: 1, companyId: whatsapp.companyId });
+          trackedCalls.set(call.id, { ticketId: ticket.id, systemRejected: rejectAll, at: Date.now() });
+          await CreateMessageService({
+            wid: call.id,
+            ticketId: ticket.id,
+            contactId: contact.id,
+            body: `Chamada de ${call.isVideo ? "vídeo" : "voz"} ${rejectAll ? "recusada" : "recebida"} às ${format(new Date(), "HH:mm")}`,
+            fromMe: false,
+            mediaType: "call_log",
+            channel: "whatsapp"
+          }, whatsapp.companyId);
+          if (rejectAll) {
+            await wbot.rejectCall(call.id, call.from).catch(() => undefined);
+            if (settings.AcceptCallWhatsappMessage?.trim()) await sendText(ticket, settings.AcceptCallWhatsappMessage, { raw: true });
+          }
+          continue;
+        }
+
+        // Atendente recusou no celular (não foi o sistema): mensagem de ligação em andamento
+        if (call.status === "reject" && settings.acceptCallWhatsapp !== "enabled" && settings.callBusyEnabled === "enabled") {
+          const tracked = trackedCalls.get(call.id);
+          if (!tracked || tracked.systemRejected) continue;
+          tracked.systemRejected = true; // evita enviar duas vezes
+          if (!settings.callBusyMessage?.trim()) continue;
+          const ticket = await ShowTicketService(tracked.ticketId, whatsapp.companyId);
+          await sendText(ticket, settings.callBusyMessage, { raw: true });
         }
       } catch (err) {
-        logger.error({ err }, "Erro ao processar chamada");
+        logger.error({ err, callId: call.id }, "Erro ao processar chamada");
       }
     }
   });

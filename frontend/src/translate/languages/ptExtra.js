@@ -80,12 +80,12 @@ const ptExtra = {
     settings: {
       options: {
         acceptCallWhatsapp: "Rejeitar ligações e informar que não aceita ligação",
-        callBusyEnabled: "Ligações liberadas: recusar nova ligação quando já estiver em uma (mensagem de ligação em andamento)",
+        callBusyEnabled: "Ligações liberadas: ao recusar uma ligação no celular, enviar a mensagem de ligação em andamento",
         leaveQueueEnabled: "Permitir que o cliente saia da fila antes de ser atendido"
       },
       customMessages: {
         AcceptCallWhatsappMessage: "Mensagem ao rejeitar ligações",
-        callBusyMessage: "Mensagem de ligação em andamento (enviada ao recusar a nova ligação)",
+        callBusyMessage: "Mensagem de ligação em andamento (enviada quando você recusa a ligação no celular)",
         leaveQueueMessage: "Mensagem ao sair da fila",
         leaveQueueKeyword: "Palavra para sair da fila (ex.: #sair)"
       }
