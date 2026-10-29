@@ -116,7 +116,7 @@ export const signup = async (req: Request, res: Response): Promise<Response> => 
     email: Yup.string().email().required(),
     password: Yup.string().required().min(5),
     phone: Yup.string().required(),
-    planId: Yup.number().required(),
+    planId: Yup.number().optional(), // tela de cadastro sem plano: usa o plano padrão
     document: Yup.string().optional()
   });
   const data = await schema.validate(req.body, { abortEarly: true }).catch(err => {
@@ -128,14 +128,16 @@ export const signup = async (req: Request, res: Response): Promise<Response> => 
   }
   if (data.document && !validDocument(data.document)) throw new AppError("ERR_INVALID_DOCUMENT");
 
-  const plan = await Plan.findByPk(data.planId);
-  if (!plan || !plan.isPublic) throw new AppError("ERR_NO_PLAN_FOUND", 404);
+  const plan = data.planId
+    ? await Plan.findByPk(data.planId)
+    : (await Plan.findOne({ where: { isPublic: true }, order: [["id", "ASC"]] })) ?? (await Plan.findOne({ order: [["id", "ASC"]] }));
+  if (!plan || (data.planId && !plan.isPublic)) throw new AppError("ERR_NO_PLAN_FOUND", 404);
 
   const trialDays = plan.trial ? plan.trialDays || 7 : 3;
   const company = await Company.create({
     name: data.companyName,
     email: data.email.toLowerCase(),
-    phone: data.phone,
+    phone: data.phone.replace(/D/g, ""),
     document: data.document?.replace(/\D/g, ""),
     planId: plan.id,
     status: true,
