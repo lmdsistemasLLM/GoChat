@@ -23,7 +23,7 @@ export const initIO = (httpServer: HttpServer): Server => {
   companies.use((socket, next) => {
     const token = socket.handshake.auth?.token || socket.handshake.query?.token;
     try {
-      const decoded = jwt.verify(String(token), authConfig.secret) as TokenPayload;
+      const decoded = jwt.verify(String(token), authConfig.secret, { algorithms: ["HS256"] }) as TokenPayload;
       const nsCompany = Number(socket.nsp.name.slice(1));
       if (decoded.companyId !== nsCompany) return next(new Error("ERR_NO_PERMISSION"));
       socket.data.user = decoded;

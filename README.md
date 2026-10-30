@@ -71,6 +71,34 @@ Acesse http://localhost:3000. O login inicial do super admin está em `backend/.
   `/campaigns-config` (intervalo randômico, intervalo maior após N mensagens). Exige `useCampaigns` no plano e
   perfil admin ou a permissão "Ver campanhas".
 
+## Segurança
+
+Já ativo no código:
+
+- **Senhas**: bcrypt (12 rodadas); senhas novas com 8+ caracteres, letras e números; trocar a senha derruba as
+  outras sessões.
+- **Login**: 5 senhas erradas na mesma conta bloqueiam o login dela por 15 min; 30 erros por IP em 15 min
+  bloqueiam o IP; o tempo de resposta não revela se o email existe.
+- **Rate limit geral**: 1200 requisições/min por IP (webhook e mídias fora).
+- **Sessão**: access token JWT de 15 min (HS256 fixo) + refresh token em cookie `httpOnly`, `sameSite=lax`,
+  `secure` em produção.
+- **Cabeçalhos**: helmet (HSTS, nosniff, frame-options etc.), CORS restrito ao `FRONTEND_URL`, sem `x-powered-by`.
+- **Mídias** (`/public`): servidas com `nosniff` e CSP `sandbox`; HTML/SVG/JS são sempre baixados, nunca executados.
+- **Banco**: consultas parametrizadas (Sequelize/replacements) e isolamento por empresa (`companyId`) em todas as rotas.
+- **Monitoramento**: eventos `security` (login com erro/bloqueado, acesso negado, rate limit) em
+  `backend/logs/backend.log`.
+- **LGPD**: Política de Privacidade em `/privacidade` (preencha os dados da empresa em
+  `frontend/src/pages/Privacy/index.jsx`), aceite obrigatório e registrado no cadastro (`Users.privacyAcceptedAt`),
+  aviso de cookies (só cookies essenciais).
+
+Ao publicar em produção:
+
+1. Coloque o sistema atrás de um proxy com **HTTPS** (Nginx ou Caddy com Let's Encrypt) e use
+   `NODE_ENV=production` e `FORCE_HTTPS=true` no `backend/.env`.
+2. Use um usuário próprio no PostgreSQL (não o `postgres`) e mantenha o banco e o Redis ouvindo só em `127.0.0.1`.
+3. Gere segredos novos (`JWT_SECRET`, `JWT_REFRESH_SECRET`, senha do banco) — veja `backend/.env.example`.
+4. Faça backup do banco e da pasta `backend/sessions` (chaves das sessões do WhatsApp).
+
 ## Ainda não implementado (próximas fases do roteiro §10)
 
 Flow Builder, integrações de fila (Typebot, n8n, Dialogflow, Webhook,

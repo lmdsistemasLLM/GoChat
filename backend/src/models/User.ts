@@ -83,10 +83,18 @@ class User extends Model {
   @Column({ type: DataType.STRING, defaultValue: "light" }) defaultTheme: string;
   @Column({ type: DataType.STRING, defaultValue: "open" }) defaultMenu: string;
 
+  // LGPD: quando o usuário aceitou a Política de Privacidade (cadastro)
+  @Column({ type: DataType.DATE }) privacyAcceptedAt: Date;
+
   @BeforeSave
   static async hashPassword(instance: User): Promise<void> {
     if (instance.password) {
-      instance.passwordHash = await bcrypt.hash(instance.password, 10);
+      instance.passwordHash = await bcrypt.hash(instance.password, 12);
+      // Troca de senha derruba as outras sessões (refresh tokens antigos deixam de valer)
+      if (!instance.isNewRecord) {
+        const current = await User.unscoped().findByPk(instance.id, { attributes: ["tokenVersion"] });
+        instance.tokenVersion = (current?.tokenVersion ?? 0) + 1;
+      }
     }
   }
 

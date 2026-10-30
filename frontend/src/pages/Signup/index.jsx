@@ -4,7 +4,9 @@ import { useTranslation } from "react-i18next";
 import { Formik, Form, Field } from "formik";
 import * as Yup from "yup";
 import { toast } from "react-toastify";
-import { Box, Button, Link, Paper, Stack, TextField, Typography, CircularProgress, Alert } from "@mui/material";
+import {
+  Box, Button, Checkbox, FormControlLabel, FormHelperText, Link, Paper, Stack, TextField, Typography, CircularProgress, Alert
+} from "@mui/material";
 import { openApi } from "../../services/api";
 import toastError from "../../errors/toastError";
 import { AuthShell } from "../Login";
@@ -13,7 +15,12 @@ const schema = Yup.object({
   companyName: Yup.string().min(2, "Muito curto").required("Obrigatório"),
   name: Yup.string().min(2, "Muito curto").required("Obrigatório"),
   email: Yup.string().email("Email inválido").required("Obrigatório"),
-  password: Yup.string().min(5, "Mínimo de 5 caracteres").required("Obrigatório"),
+  password: Yup.string()
+    .required("Obrigatório")
+    .min(8, "Mínimo de 8 caracteres")
+    .matches(/[A-Za-z]/, "Use pelo menos uma letra")
+    .matches(/\d/, "Use pelo menos um número"),
+  acceptPrivacy: Yup.boolean().oneOf([true], "É preciso aceitar a Política de Privacidade"),
   phone: Yup.string()
     .required("Obrigatório")
     .test("phone", "Informe DDD + número", v => [10, 11].includes(String(v ?? "").replace(/\D/g, "").length))
@@ -73,7 +80,7 @@ const Signup = () => {
         <Typography component="h1" variant="h5" sx={{ mb: 2 }}>{t("signup.title")}</Typography>
         {!enabled && <Alert severity="warning" sx={{ mb: 2 }}>{t("signup.toasts.disabled")}</Alert>}
         <Formik
-          initialValues={{ companyName: "", name: "", email: "", password: "", phone: "", document: "" }}
+          initialValues={{ companyName: "", name: "", email: "", password: "", phone: "", document: "", acceptPrivacy: false }}
           validationSchema={schema}
           onSubmit={submit}
         >
@@ -83,7 +90,7 @@ const Signup = () => {
                 {field("companyName", t("signup.form.company"))}
                 {field("name", t("signup.form.name"))}
                 {field("email", t("signup.form.email"), { type: "email", autoComplete: "email" })}
-                {field("password", t("signup.form.password"), { type: "password", autoComplete: "new-password" })}
+                {field("password", t("signup.form.password"), { type: "password", autoComplete: "new-password", placeholder: "8+ caracteres, letras e números" })}
                 <Field name="phone">
                   {({ field: f, form, meta }) => (
                     <TextField
@@ -96,6 +103,22 @@ const Signup = () => {
                   )}
                 </Field>
                 {field("document", t("compaies.table.document"))}
+                <Field name="acceptPrivacy">
+                  {({ field: f, form, meta }) => (
+                    <Box>
+                      <FormControlLabel
+                        control={<Checkbox size="small" checked={Boolean(f.value)} onChange={e => form.setFieldValue("acceptPrivacy", e.target.checked)} />}
+                        label={
+                          <Typography variant="body2">
+                            Li e aceito a{" "}
+                            <Link component={RouterLink} to="/privacidade" target="_blank" rel="noopener">Política de Privacidade</Link>
+                          </Typography>
+                        }
+                      />
+                      {meta.touched && meta.error && <FormHelperText error>{meta.error}</FormHelperText>}
+                    </Box>
+                  )}
+                </Field>
                 <Button type="submit" variant="contained" size="large" disabled={isSubmitting || !enabled}>
                   {isSubmitting ? <CircularProgress size={22} color="inherit" /> : t("signup.buttons.submit")}
                 </Button>

@@ -3,6 +3,7 @@ import { Op } from "sequelize";
 import { addMonths, format } from "date-fns";
 import isAuth, { isAdmin, isSuper } from "../middleware/isAuth.js";
 import AppError from "../errors/AppError.js";
+import { assertStrongPassword } from "../helpers/Security.js";
 import Company from "../models/Company.js";
 import Plan from "../models/Plan.js";
 import User from "../models/User.js";
@@ -66,7 +67,8 @@ routes.get("/companiesPlan", isAuth, async (req, res) => {
 
 routes.post("/companies", isAuth, isSuper, async (req, res) => {
   const { name, email, password, phone, planId, document, dueDate, recurrence, status = true } = req.body;
-  if (!name || !email || !password || String(password).length < 6) throw new AppError("ERR_COMPANY_INVALID");
+  if (!name || !email || !password) throw new AppError("ERR_COMPANY_INVALID");
+  assertStrongPassword(password);
   if (await User.count({ where: { email: String(email).toLowerCase() } })) throw new AppError("ERR_DUPLICATED_EMAIL");
   const company = await Company.create({
     name, email, phone, planId, document, status, recurrence: recurrence ?? "monthly",

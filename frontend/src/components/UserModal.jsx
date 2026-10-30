@@ -107,7 +107,7 @@ const UserModal = ({ open, onClose, userId, selfEdit = false }) => {
             </Grid>
             <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("userModal.form.name")} value={form.name} onChange={set("name")} autoFocus /></Grid>
             <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("userModal.form.email")} type="email" value={form.email} onChange={set("email")} disabled={selfEdit && !isAdmin} /></Grid>
-            <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("userModal.form.password")} type="password" autoComplete="new-password" value={form.password} onChange={set("password")} helperText={userId ? "Deixe em branco para manter" : ""} /></Grid>
+            <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("userModal.form.password")} type="password" autoComplete="new-password" value={form.password} onChange={set("password")} helperText={userId ? "Deixe em branco para manter (nova senha: 8+ caracteres, letras e números)" : "8+ caracteres, com letras e números"} /></Grid>
             {isAdmin && !selfEdit && (
               <Grid item xs={12} sm={6}>{select("profile", t("userModal.form.profile"), [["admin", "Admin"], ["supervisor", "Supervisor"], ["user", "User"]])}</Grid>
             )}

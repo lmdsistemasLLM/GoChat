@@ -1,6 +1,7 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import isAuth from "../middleware/isAuth.js";
+import { securityLog } from "../helpers/Security.js";
 import * as Auth from "../controllers/AuthController.js";
 import ticketRoutes from "./ticketRoutes.js";
 import messageRoutes from "./messageRoutes.js";
@@ -23,12 +24,18 @@ import campaignRoutes from "./campaignRoutes.js";
 const routes = Router();
 
 // Rate limit no login (o original responde "Muitas requisições. Tente novamente em instantes.")
+// Por IP: 30 tentativas com erro a cada 15 min (logins certos não contam, para não travar
+// escritórios com vários atendentes no mesmo IP). Por conta há outro bloqueio: 5 erros = 15 min.
 const authLimiter = rateLimit({
-  windowMs: 60_000,
-  limit: 20,
+  windowMs: 15 * 60_000,
+  limit: 30,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "ERR_TOO_MANY_REQUESTS" }
+  handler: (req, res) => {
+    securityLog("auth_rate_limited", req);
+    res.status(429).json({ error: "ERR_TOO_MANY_REQUESTS" });
+  }
 });
 
 routes.post("/auth/login", authLimiter, Auth.login);

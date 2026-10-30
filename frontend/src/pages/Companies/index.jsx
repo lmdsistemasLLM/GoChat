@@ -100,7 +100,7 @@ const CompanyDialog = ({ open, onClose, company, plans }) => {
         <Grid container spacing={2} sx={{ mt: 0 }}>
           <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("companyModal.form.name")} value={form.name} onChange={set("name")} /></Grid>
           <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("companyModal.form.email")} value={form.email} onChange={set("email")} disabled={Boolean(company?.id)} /></Grid>
-          {!company?.id && <Grid item xs={12} sm={6}><TextField fullWidth size="small" type="password" label={t("companyModal.form.passwordDefault")} value={form.password} onChange={set("password")} helperText="Senha do usuário admin da empresa (mín. 6)" /></Grid>}
+          {!company?.id && <Grid item xs={12} sm={6}><TextField fullWidth size="small" type="password" label={t("companyModal.form.passwordDefault")} value={form.password} onChange={set("password")} helperText="Senha do admin da empresa: 8+ caracteres, letras e números" /></Grid>}
           <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("compaies.table.phone")} value={form.phone ?? ""} onChange={set("phone")} /></Grid>
           <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("compaies.table.document")} value={form.document ?? ""} onChange={set("document")} /></Grid>
           {SHOW_BILLING && (<>

@@ -29,7 +29,12 @@ const ptExtra = {
     ERR_NO_CONTACTLIST_FOUND: "Lista de contatos não encontrada.",
     ERR_CONTACTLIST_INVALID_NAME: "Informe o nome da lista.",
     ERR_NO_CONTACTLISTITEM_FOUND: "Contato não encontrado na lista.",
-    ERR_DUPLICATED_CONTACT: "Já existe um contato com este número."
+    ERR_DUPLICATED_CONTACT: "Já existe um contato com este número.",
+    ERR_WEAK_PASSWORD: "A senha precisa ter pelo menos 8 caracteres, com letras e números.",
+    ERR_TOO_MANY_LOGIN_ATTEMPTS: "Muitas tentativas de login sem sucesso. Por segurança, aguarde 15 minutos e tente novamente.",
+    ERR_PRIVACY_NOT_ACCEPTED: "É preciso aceitar a Política de Privacidade.",
+    ERR_PAYLOAD_TOO_LARGE: "Os dados enviados são grandes demais.",
+    ERR_VALIDATION: "Dados inválidos. Confira os campos e tente novamente."
   },
   // Textos de telas de campanha que não aparecem no dicionário extraído
   campaigns: {

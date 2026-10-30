@@ -11,15 +11,28 @@ import { createAccessToken, createRefreshToken, sendRefreshToken } from "../help
 import { findUserWithRelations, serializeUser } from "../helpers/SerializeUser.js";
 import { ensureCompanySettings, getSetting } from "../helpers/DefaultSettings.js";
 import { emitToCompany } from "../libs/socket.js";
+import bcrypt from "bcryptjs";
+import {
+  BCRYPT_ROUNDS, assertLoginAllowed, assertStrongPassword, clearLoginFailures, registerLoginFailure
+} from "../helpers/Security.js";
+
+const DUMMY_HASH = bcrypt.hashSync("dummy-password-for-timing", BCRYPT_ROUNDS);
 
 export const login = async (req: Request, res: Response): Promise<Response> => {
   const { email, password } = req.body ?? {};
-  if (!email || !password) throw new AppError("ERR_INVALID_CREDENTIALS", 401);
-
-  const user = await User.unscoped().findOne({ where: { email: String(email).toLowerCase().trim() } });
-  if (!user || !(await user.checkPassword(String(password)))) {
+  if (!email || !password || typeof email !== "string" || typeof password !== "string") {
     throw new AppError("ERR_INVALID_CREDENTIALS", 401);
   }
+  assertLoginAllowed(email, req);
+
+  const user = await User.unscoped().findOne({ where: { email: email.toLowerCase().trim() } });
+  // Compara mesmo sem usuário para o tempo de resposta não revelar quais emails existem
+  const valid = user ? await user.checkPassword(password) : await bcrypt.compare(password, DUMMY_HASH);
+  if (!user || !valid) {
+    registerLoginFailure(email, req);
+    throw new AppError("ERR_INVALID_CREDENTIALS", 401);
+  }
+  clearLoginFailures(email);
 
   const company = await Company.findByPk(user.companyId);
   if (!company?.status && !user.super) throw new AppError("ERR_NO_PERMISSION", 401);
@@ -40,7 +53,7 @@ export const refreshToken = async (req: Request, res: Response): Promise<Respons
 
   let decoded: { id: number; tokenVersion: number };
   try {
-    decoded = jwt.verify(token, authConfig.refreshSecret) as typeof decoded;
+    decoded = jwt.verify(token, authConfig.refreshSecret, { algorithms: ["HS256"] }) as typeof decoded;
   } catch {
     res.clearCookie("jrt");
     throw new AppError("ERR_SESSION_EXPIRED", 401);
@@ -111,17 +124,20 @@ export const signup = async (req: Request, res: Response): Promise<Response> => 
   }
 
   const schema = Yup.object({
-    companyName: Yup.string().required().min(2),
-    name: Yup.string().required().min(2),
-    email: Yup.string().email().required(),
-    password: Yup.string().required().min(5),
-    phone: Yup.string().required(),
+    companyName: Yup.string().trim().required().min(2).max(120),
+    name: Yup.string().trim().required().min(2).max(120),
+    email: Yup.string().trim().email().required().max(254),
+    password: Yup.string().required().max(128),
+    phone: Yup.string().required().max(30),
     planId: Yup.number().optional(), // tela de cadastro sem plano: usa o plano padrão
-    document: Yup.string().optional()
+    document: Yup.string().optional().max(30),
+    // LGPD: aceite da Política de Privacidade é obrigatório e fica registrado no usuário
+    acceptPrivacy: Yup.boolean().oneOf([true], "ERR_PRIVACY_NOT_ACCEPTED").required("ERR_PRIVACY_NOT_ACCEPTED")
   });
-  const data = await schema.validate(req.body, { abortEarly: true }).catch(err => {
+  const data = await schema.validate(req.body, { abortEarly: true, stripUnknown: true }).catch(err => {
     throw new AppError(err.message);
   });
+  assertStrongPassword(data.password);
 
   if (await User.count({ where: { email: data.email.toLowerCase() } })) {
     throw new AppError("ERR_DUPLICATED_EMAIL");
@@ -159,7 +175,8 @@ export const signup = async (req: Request, res: Response): Promise<Response> => 
     allowRealTime: "enabled",
     allowConnections: "enabled",
     showCampaign: "enabled",
-    showFlow: "enabled"
+    showFlow: "enabled",
+    privacyAcceptedAt: new Date()
   });
 
   return res.status(201).json({ companyId: company.id });

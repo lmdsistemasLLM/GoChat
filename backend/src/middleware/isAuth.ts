@@ -25,7 +25,7 @@ const isAuth = (req: Request, _res: Response, next: NextFunction): void => {
 
   const [, token] = authHeader.split(" ");
   try {
-    const decoded = jwt.verify(token, authConfig.secret) as TokenPayload;
+    const decoded = jwt.verify(token, authConfig.secret, { algorithms: ["HS256"] }) as TokenPayload;
     req.user = {
       id: decoded.id,
       profile: decoded.profile,

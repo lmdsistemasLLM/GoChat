@@ -8,6 +8,7 @@ import Signup from "../pages/Signup";
 import ErrorBoundary from "../components/ErrorBoundary";
 
 const Dashboard = lazy(() => import("../pages/Dashboard"));
+const Privacy = lazy(() => import("../pages/Privacy"));
 const Tickets = lazy(() => import("../pages/Tickets"));
 const Connections = lazy(() => import("../pages/Connections"));
 const Queues = lazy(() => import("../pages/Queues"));
@@ -69,6 +70,7 @@ const AppRoutes = () => {
     <Switch>
       <Route exact path="/login" render={() => (isAuth ? <Redirect to="/" /> : <Login />)} />
       <Route exact path="/signup" render={() => (isAuth ? <Redirect to="/" /> : <Signup />)} />
+      <Route exact path="/privacidade" render={() => <Suspense fallback={<Loading />}><Privacy /></Suspense>} />
       <Route
         path="/"
         render={({ location }) =>

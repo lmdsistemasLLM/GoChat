@@ -4,6 +4,7 @@ import multer from "multer";
 import isAuth, { isAdmin } from "../middleware/isAuth.js";
 import uploadConfig from "../config/upload.js";
 import AppError from "../errors/AppError.js";
+import { assertStrongPassword } from "../helpers/Security.js";
 import User from "../models/User.js";
 import UserQueue from "../models/UserQueue.js";
 import Ticket from "../models/Ticket.js";
@@ -77,6 +78,7 @@ routes.post("/users", isAuth, isAdmin, async (req, res) => {
   }
   const { email, password, name } = req.body;
   if (!name || !email || !password) throw new AppError("ERR_USER_INVALID");
+  assertStrongPassword(password);
   if (await User.count({ where: { email: String(email).toLowerCase() } })) throw new AppError("ERR_DUPLICATED_EMAIL");
 
   const user = await User.create({
@@ -105,6 +107,7 @@ routes.put("/users/:userId", isAuth, async (req, res) => {
     : ["name", "password", "farewellMessage", "defaultTheme", "defaultMenu"];
   const data = pick(req.body, fields);
   if (!data.password) delete data.password;
+  else assertStrongPassword(data.password);
   if (data.email) {
     data.email = String(data.email).toLowerCase().trim();
     const dup = await User.count({ where: { email: data.email as string, id: { [Op.ne]: user.id } } });

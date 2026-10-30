@@ -102,6 +102,9 @@ const Login = () => {
             <Link component={RouterLink} to="/signup" variant="body2" textAlign="center">
               {t("login.buttons.register")}
             </Link>
+            <Link component={RouterLink} to="/privacidade" variant="caption" color="text.secondary" textAlign="center">
+              Política de Privacidade
+            </Link>
           </Stack>
         </Box>
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 3 }}>
