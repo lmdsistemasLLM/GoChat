@@ -11,6 +11,7 @@ import { createAccessToken, createRefreshToken, sendRefreshToken } from "../help
 import { findUserWithRelations, serializeUser } from "../helpers/SerializeUser.js";
 import { ensureCompanySettings, getSetting } from "../helpers/DefaultSettings.js";
 import { emitToCompany } from "../libs/socket.js";
+import { notifySuperAdmins } from "../helpers/CompanyApproval.js";
 import bcrypt from "bcryptjs";
 import {
   BCRYPT_ROUNDS, assertLoginAllowed, assertStrongPassword, clearLoginFailures, registerLoginFailure
@@ -35,7 +36,7 @@ export const login = async (req: Request, res: Response): Promise<Response> => {
   clearLoginFailures(email);
 
   const company = await Company.findByPk(user.companyId);
-  if (!company?.status && !user.super) throw new AppError("ERR_NO_PERMISSION", 401);
+  assertCompanyAccess(company, user);
 
   await company?.update({ lastLogin: new Date() });
   await user.update({ online: true });
@@ -45,6 +46,14 @@ export const login = async (req: Request, res: Response): Promise<Response> => {
   emitToCompany(user.companyId, `company-${user.companyId}-user`, { action: "update-online", userId: user.id, online: true });
 
   return res.status(200).json({ token: createAccessToken(user), user: serializeUser(full!) });
+};
+
+// Empresa inativa, com cadastro aguardando aprovação ou recusado não entra (super admin sempre entra)
+const assertCompanyAccess = (company: Company | null, user: User): void => {
+  if (user.super) return;
+  if (company?.approvalStatus === "pending") throw new AppError("ERR_COMPANY_PENDING_APPROVAL", 403);
+  if (company?.approvalStatus === "rejected") throw new AppError("ERR_COMPANY_REJECTED", 403);
+  if (!company?.status) throw new AppError("ERR_NO_PERMISSION", 401);
 };
 
 export const refreshToken = async (req: Request, res: Response): Promise<Response> => {
@@ -63,6 +72,13 @@ export const refreshToken = async (req: Request, res: Response): Promise<Respons
   if (!user || user.tokenVersion !== decoded.tokenVersion) {
     res.clearCookie("jrt");
     throw new AppError("ERR_SESSION_EXPIRED", 401);
+  }
+  // Empresa desativada ou com acesso recusado depois do login perde a sessão na próxima renovação
+  try {
+    assertCompanyAccess(await Company.findByPk(user.companyId), user);
+  } catch (err) {
+    res.clearCookie("jrt");
+    throw err;
   }
 
   sendRefreshToken(res, createRefreshToken(user));
@@ -158,7 +174,9 @@ export const signup = async (req: Request, res: Response): Promise<Response> => 
     planId: plan.id,
     status: true,
     dueDate: format(addDays(new Date(), trialDays), "yyyy-MM-dd"),
-    recurrence: plan.recurrence
+    recurrence: plan.recurrence,
+    // Cadastro público só libera o acesso depois da aprovação do super admin
+    approvalStatus: "pending"
   });
   await ensureCompanySettings(company.id);
 
@@ -179,5 +197,6 @@ export const signup = async (req: Request, res: Response): Promise<Response> => 
     privacyAcceptedAt: new Date()
   });
 
-  return res.status(201).json({ companyId: company.id });
+  await notifySuperAdmins("new", company);
+  return res.status(201).json({ companyId: company.id, approvalStatus: "pending" });
 };

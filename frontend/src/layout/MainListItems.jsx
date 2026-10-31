@@ -31,6 +31,7 @@ import CampaignIcon from "@mui/icons-material/Campaign";
 import { useAuth } from "../context/AuthContext";
 import { SHOW_API_MENU, SHOW_BILLING } from "../config/features";
 import { getSocket } from "../services/socket";
+import api from "../services/api";
 
 const Item = ({ to, icon, label, collapsed, badge }) => {
   const location = useLocation();
@@ -51,13 +52,13 @@ const Item = ({ to, icon, label, collapsed, badge }) => {
   return collapsed ? <Tooltip title={label} placement="right">{button}</Tooltip> : button;
 };
 
-const Group = ({ label, icon, collapsed, children, defaultOpen = false }) => {
+const Group = ({ label, icon, collapsed, children, defaultOpen = false, badge }) => {
   const [open, setOpen] = useState(defaultOpen);
   if (collapsed) return <>{children}</>;
   return (
     <>
       <ListItemButton onClick={() => setOpen(o => !o)} sx={{ borderRadius: 1.5, mx: 1, minHeight: 40 }}>
-        <ListItemIcon sx={{ minWidth: 36, color: "text.secondary" }}>{icon}</ListItemIcon>
+        <ListItemIcon sx={{ minWidth: 36, color: "text.secondary" }}>{badge ? <Badge badgeContent={badge} color="warning" max={99}>{icon}</Badge> : icon}</ListItemIcon>
         <ListItemText primary={label} primaryTypographyProps={{ fontSize: 13.5, fontWeight: 500 }} />
         {open ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
       </ListItemButton>
@@ -72,6 +73,17 @@ const MainListItems = ({ collapsed }) => {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [chatUnread, setChatUnread] = useState(0);
+  const [pendingCompanies, setPendingCompanies] = useState(0);
+
+  // Super admin: contador de novos cadastros aguardando aprovação
+  useEffect(() => {
+    if (!user?.super || !user?.companyId) return undefined;
+    const load = () => api.get("/companies/pending-count").then(({ data }) => setPendingCompanies(data.count)).catch(() => undefined);
+    load();
+    const socket = getSocket(user.companyId);
+    socket.on("super-companyApproval", load);
+    return () => socket.off("super-companyApproval", load);
+  }, [user?.super, user?.companyId]);
   const isAdmin = user?.profile === "admin" || user?.super;
   const plan = user?.company?.plan ?? {};
   const has = flag => user?.super || plan[flag] !== false;
@@ -135,8 +147,8 @@ const MainListItems = ({ collapsed }) => {
         </>
       )}
       {user?.super && (
-        <Group label="Super Admin" icon={<Business />} collapsed={collapsed}>
-          <Item to="/companies" icon={<Business />} label={l("companies")} collapsed={collapsed} />
+        <Group label="Super Admin" icon={<Business />} collapsed={collapsed} badge={pendingCompanies} defaultOpen={pendingCompanies > 0}>
+          <Item to="/companies" icon={<Business />} label={l("companies")} collapsed={collapsed} badge={pendingCompanies} />
           <Item to="/allConnections" icon={<DevicesOther />} label={l("allConnections")} collapsed={collapsed} />
           <Item to="/announcements" icon={<Announcement />} label={l("annoucements")} collapsed={collapsed} />
         </Group>

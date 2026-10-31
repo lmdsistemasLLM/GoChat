@@ -46,6 +46,17 @@ class Company extends Model {
   @Column({ type: DataType.DATE })
   lastUpdate: Date;
 
+  // Aprovação de cadastros feitos pela tela pública: pending (novo cadastro) | approved | rejected.
+  // Empresas existentes e as criadas pelo super admin já entram aprovadas.
+  @Column({ type: DataType.STRING, allowNull: false, defaultValue: "approved" })
+  approvalStatus: string;
+
+  @Column({ type: DataType.DATE })
+  approvalAt: Date;
+
+  @Column({ type: DataType.INTEGER })
+  approvalBy: number;
+
   @HasMany(() => User)
   users: User[];
 

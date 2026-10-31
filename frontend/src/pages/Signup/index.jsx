@@ -7,6 +7,7 @@ import { toast } from "react-toastify";
 import {
   Box, Button, Checkbox, FormControlLabel, FormHelperText, Link, Paper, Stack, TextField, Typography, CircularProgress, Alert
 } from "@mui/material";
+import HourglassTop from "@mui/icons-material/HourglassTop";
 import { openApi } from "../../services/api";
 import toastError from "../../errors/toastError";
 import { AuthShell } from "../Login";
@@ -41,6 +42,7 @@ const Signup = () => {
   const { t } = useTranslation();
   const history = useHistory();
   const [enabled, setEnabled] = useState(true);
+  const [done, setDone] = useState(null);
 
   useEffect(() => {
     openApi.get("/public-settings/userCreation").then(({ data }) => setEnabled(data !== "disabled")).catch(() => undefined);
@@ -56,8 +58,8 @@ const Signup = () => {
         }
       }
       await openApi.post("/auth/signup", { ...values, phone: values.phone.replace(/\D/g, "") });
-      toast.success(t("signup.toasts.success"));
-      history.push("/login");
+      // O acesso só é liberado depois da aprovação do super admin
+      setDone({ company: values.companyName, email: values.email });
     } catch (err) {
       if (err?.response?.data?.error === "ERR_USER_CREATION_DISABLED") toast.error(t("signup.toasts.disabled"));
       else toastError(err);
@@ -73,6 +75,24 @@ const Signup = () => {
       )}
     </Field>
   );
+
+  if (done) {
+    return (
+      <AuthShell>
+        <Paper variant="outlined" sx={{ width: "100%", maxWidth: 440, p: { xs: 3, sm: 4 }, textAlign: "center" }}>
+          <HourglassTop color="primary" sx={{ fontSize: 56, mb: 1 }} />
+          <Typography component="h1" variant="h5" sx={{ mb: 1.5 }}>Cadastro realizado!</Typography>
+          <Typography color="text.secondary" sx={{ mb: 1 }}>
+            O acesso da empresa <b>{done.company}</b> foi criado e está <b>aguardando aprovação da administração</b>.
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            Assim que for aprovado, você poderá entrar com o e-mail <b>{done.email}</b> e a senha cadastrada.
+          </Typography>
+          <Button variant="contained" fullWidth onClick={() => history.push("/login")}>Voltar para o login</Button>
+        </Paper>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell>

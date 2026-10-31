@@ -1,9 +1,10 @@
 import { Router, Request } from "express";
 import { Op } from "sequelize";
-import { addMonths, format } from "date-fns";
+import { addDays, addMonths, format } from "date-fns";
 import isAuth, { isAdmin, isSuper } from "../middleware/isAuth.js";
 import AppError from "../errors/AppError.js";
-import { assertStrongPassword } from "../helpers/Security.js";
+import { assertStrongPassword, securityLog } from "../helpers/Security.js";
+import { countPendingCompanies, notifySuperAdmins } from "../helpers/CompanyApproval.js";
 import Company from "../models/Company.js";
 import Plan from "../models/Plan.js";
 import User from "../models/User.js";
@@ -89,6 +90,35 @@ routes.put("/companies/:id", isAuth, isSuper, async (req, res) => {
   const fields = ["name", "phone", "planId", "document", "status", "dueDate", "recurrence"];
   await company.update(Object.fromEntries(fields.filter(f => req.body[f] !== undefined).map(f => [f, req.body[f]])));
   emitToCompany(company.id, `company-${company.id}-company`, { action: "update", company });
+  res.json(company);
+});
+
+// ---------- Aprovação de novos cadastros (tela pública /signup) ----------
+routes.get("/companies/pending-count", isAuth, isSuper, async (_req, res) => {
+  res.json({ count: await countPendingCompanies() });
+});
+
+routes.post("/companies/:id/approve", isAuth, isSuper, async (req, res) => {
+  const company = await Company.findByPk(Number(req.params.id), { include: [{ model: Plan, as: "plan" }] });
+  if (!company) throw new AppError("ERR_NO_COMPANY_FOUND", 404);
+  // O período de teste conta a partir da aprovação, não do cadastro
+  const trialDays = company.plan?.trial ? company.plan.trialDays || 7 : 3;
+  const dueDate = company.approvalStatus === "approved" ? company.dueDate : format(addDays(new Date(), trialDays), "yyyy-MM-dd");
+  await company.update({ approvalStatus: "approved", approvalAt: new Date(), approvalBy: req.user.id, status: true, dueDate });
+  securityLog("company_approved", req, { companyId: company.id });
+  await notifySuperAdmins("approved", company);
+  res.json(company);
+});
+
+routes.post("/companies/:id/reject", isAuth, isSuper, async (req, res) => {
+  const company = await Company.findByPk(Number(req.params.id));
+  if (!company) throw new AppError("ERR_NO_COMPANY_FOUND", 404);
+  if (company.id === 1) throw new AppError("ERR_NO_PERMISSION", 403);
+  await company.update({ approvalStatus: "rejected", approvalAt: new Date(), approvalBy: req.user.id });
+  // Derruba sessões que existirem (ex.: acesso aprovado e depois recusado)
+  await User.unscoped().increment("tokenVersion", { where: { companyId: company.id } });
+  securityLog("company_rejected", req, { companyId: company.id });
+  await notifySuperAdmins("rejected", company);
   res.json(company);
 });
 

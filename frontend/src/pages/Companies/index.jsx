@@ -2,18 +2,21 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import {
-  Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Grid, IconButton, MenuItem, Switch,
+  Box, Button, Chip, Stack, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Grid, IconButton, MenuItem, Switch,
   Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Tooltip
 } from "@mui/material";
 import Add from "@mui/icons-material/Add";
 import Edit from "@mui/icons-material/EditOutlined";
 import Delete from "@mui/icons-material/DeleteOutline";
 import Receipt from "@mui/icons-material/ReceiptLongOutlined";
+import CheckCircle from "@mui/icons-material/CheckCircleOutline";
+import Block from "@mui/icons-material/Block";
 import { Page, Section, SearchField } from "../../components/Page";
 import ConfirmationModal from "../../components/ConfirmationModal";
 import api from "../../services/api";
 import toastError from "../../errors/toastError";
 import useDebounce from "../../hooks/useDebounce";
+import useCompanySocket from "../../hooks/useCompanySocket";
 import { dateTime, money } from "../../utils/format";
 import { NO_BILLING_DUE_DATE, SHOW_BILLING } from "../../config/features";
 
@@ -127,6 +130,19 @@ const CompanyDialog = ({ open, onClose, company, plans }) => {
   );
 };
 
+// Evento enviado aos super admins quando há cadastro novo / aprovado / recusado
+const approvalEvent = () => "super-companyApproval";
+
+const APPROVAL = {
+  pending: ["Novo cadastro", "warning", "filled"],
+  approved: ["Aprovada", "success", "outlined"],
+  rejected: ["Recusada", "error", "outlined"]
+};
+const ApprovalChip = ({ status }) => {
+  const [label, color, variant] = APPROVAL[status] ?? APPROVAL.approved;
+  return <Chip size="small" label={label} color={color} variant={variant} />;
+};
+
 // Super admin: empresas (tenants) e planos
 const Companies = () => {
   const { t } = useTranslation();
@@ -135,6 +151,7 @@ const Companies = () => {
   const [plans, setPlans] = useState([]);
   const [search, setSearch] = useState("");
   const [modal, setModal] = useState(null);
+  const [approvalFilter, setApprovalFilter] = useState("all");
   const debounced = useDebounce(search);
 
   const load = useCallback(() => {
@@ -142,6 +159,16 @@ const Companies = () => {
     api.get("/plans/all").then(({ data }) => setPlans(data)).catch(toastError);
   }, [debounced]);
   useEffect(load, [load]);
+  // Novo cadastro feito pela tela pública aparece na hora
+  useCompanySocket(approvalEvent, data => {
+    if (data.action === "new") toast.info(`Novo cadastro: ${data.company?.name}`, { toastId: `new-company-${data.company?.id}` });
+    load();
+  });
+
+  const pendingCount = companies.filter(c => c.approvalStatus === "pending").length;
+  const visible = companies
+    .filter(c => approvalFilter === "all" || c.approvalStatus === approvalFilter)
+    .sort((a, b) => (a.approvalStatus === "pending" ? 0 : 1) - (b.approvalStatus === "pending" ? 0 : 1) || a.id - b.id);
 
   const run = async (fn, msg) => {
     try {
@@ -171,6 +198,18 @@ const Companies = () => {
           <Tab value="companies" label={t("settings.tabs.companies")} />
           <Tab value="plans" label={t("settings.tabs.plans")} />
         </Tabs>}
+        {tab === "companies" && (
+          <Stack direction="row" spacing={1} sx={{ px: 2, pt: 1.5, pb: 1 }} flexWrap="wrap" useFlexGap>
+            {[["all", "Todas"], ["pending", `Novos cadastros (${pendingCount})`], ["approved", "Aprovadas"], ["rejected", "Recusadas"]].map(([value, label]) => (
+              <Chip
+                key={value} label={label} size="small" clickable
+                color={approvalFilter === value ? (value === "pending" ? "warning" : "primary") : "default"}
+                variant={approvalFilter === value ? "filled" : "outlined"}
+                onClick={() => setApprovalFilter(value)}
+              />
+            ))}
+          </Stack>
+        )}
         <Box sx={{ overflowX: "auto" }}>
           {tab === "companies" ? (
             <Table size="small">
@@ -179,12 +218,16 @@ const Companies = () => {
                   {(SHOW_BILLING ? ["ID", "name", "email", "phone", "plan", "value", "status", "dueDate", "recurrence", "lastLogin", "createdAt"] : ["ID", "name", "email", "phone", "status", "lastLogin", "createdAt"]).map(k => (
                     <TableCell key={k}>{k === "ID" ? "ID" : t(`compaies.table.${k}`)}</TableCell>
                   ))}
+                  <TableCell>Cadastro</TableCell>
                   <TableCell align="right">{t("compaies.table.actions")}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {companies.map(c => (
-                  <TableRow key={c.id} hover>
+                {visible.length === 0 && (
+                  <TableRow><TableCell colSpan={20} align="center" sx={{ py: 4, color: "text.secondary" }}>{t("pages.common.noRecords")}</TableCell></TableRow>
+                )}
+                {visible.map(c => (
+                  <TableRow key={c.id} hover sx={c.approvalStatus === "pending" ? { "& td": { bgcolor: theme => `${theme.palette.warning.main}14` } } : undefined}>
                     <TableCell>{c.id}</TableCell>
                     <TableCell sx={{ fontWeight: 600 }}>{c.name}</TableCell>
                     <TableCell>{c.email}</TableCell>
@@ -196,7 +239,20 @@ const Companies = () => {
                     {SHOW_BILLING && <TableCell>{t(`compaies.table.${c.recurrence}`, c.recurrence)}</TableCell>}
                     <TableCell>{c.lastLogin ? dateTime(c.lastLogin) : "-"}</TableCell>
                     <TableCell>{dateTime(c.createdAt)}</TableCell>
+                    <TableCell><ApprovalChip status={c.approvalStatus} /></TableCell>
                     <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                      {c.approvalStatus !== "approved" && (
+                        <Button size="small" color="success" variant="contained" startIcon={<CheckCircle />} sx={{ mr: 0.5 }}
+                          onClick={() => run(() => api.post(`/companies/${c.id}/approve`), `Acesso de ${c.name} aprovado`)}>
+                          Aprovar
+                        </Button>
+                      )}
+                      {c.approvalStatus === "pending" && (
+                        <Button size="small" color="error" variant="outlined" startIcon={<Block />} sx={{ mr: 0.5 }}
+                          onClick={() => setModal({ type: "rejectCompany", company: c })}>
+                          Recusar
+                        </Button>
+                      )}
                       {SHOW_BILLING && <Tooltip title={t("compaies.table.generateInvoice")}><IconButton size="small" onClick={() => run(() => api.post(`/companies/${c.id}/generate-invoice`), "Fatura gerada")} aria-label={t("compaies.table.generateInvoice")}><Receipt fontSize="small" /></IconButton></Tooltip>}
                       <Tooltip title={t("pages.common.edit")}><IconButton size="small" onClick={() => setModal({ type: "company", company: c })} aria-label={t("pages.common.edit")}><Edit fontSize="small" /></IconButton></Tooltip>
                       {c.id !== 1 && <Tooltip title={t("pages.common.delete")}><IconButton size="small" onClick={() => setModal({ type: "deleteCompany", company: c })} aria-label={t("pages.common.delete")}><Delete fontSize="small" /></IconButton></Tooltip>}
@@ -242,6 +298,11 @@ const Companies = () => {
       </Section>
       {modal?.type === "company" && <CompanyDialog open company={modal.company} plans={plans} onClose={() => { setModal(null); load(); }} />}
       {modal?.type === "plan" && <PlanDialog open plan={modal.plan} onClose={() => { setModal(null); load(); }} />}
+      <ConfirmationModal open={modal?.type === "rejectCompany"} onClose={() => setModal(null)} color="error" confirmLabel="Recusar acesso"
+        title={`Recusar o acesso de ${modal?.company?.name ?? ""}?`}
+        onConfirm={() => run(() => api.post(`/companies/${modal.company.id}/reject`), "Cadastro recusado")}>
+        A empresa não poderá entrar na plataforma. Você pode aprovar depois, se mudar de ideia, ou excluir o cadastro.
+      </ConfirmationModal>
       <ConfirmationModal open={modal?.type === "deleteCompany"} onClose={() => setModal(null)} color="error" title={t("compaies.confirmationModal.deleteTitle")} onConfirm={() => run(() => api.delete(`/companies/${modal.company.id}`), t("compaies.toasts.deleted"))}>
         {t("compaies.confirmationModal.deleteMessage")}
       </ConfirmationModal>
