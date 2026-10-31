@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { useHistory } from "react-router-dom";
 import { toast } from "react-toastify";
 import { differenceInCalendarDays, parseISO } from "date-fns";
-import api, { getToken, onAuthLost, setToken } from "../services/api";
+import api, { onAuthLost, setToken } from "../services/api";
 import { disconnectSocket, getSocket } from "../services/socket";
 import toastError from "../errors/toastError";
 import { i18n } from "../translate/i18n";
@@ -28,13 +28,9 @@ export const AuthProvider = ({ children }) => {
     history.push("/login");
   }), [clear, history]);
 
-  // Restaura a sessão no carregamento (refresh token em cookie)
+  // Restaura a sessão no carregamento pelo cookie httpOnly de refresh (o token não fica salvo no navegador)
   useEffect(() => {
     (async () => {
-      if (!getToken()) {
-        setLoading(false);
-        return;
-      }
       try {
         const { data } = await api.post("/auth/refresh_token");
         setToken(data.token);

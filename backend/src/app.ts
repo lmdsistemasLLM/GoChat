@@ -12,6 +12,7 @@ import routes from "./routes/index.js";
 import AppError from "./errors/AppError.js";
 import logger from "./utils/logger.js";
 import { securityLog } from "./helpers/Security.js";
+import mediaAuth from "./middleware/mediaAuth.js";
 
 const app = express();
 
@@ -52,7 +53,7 @@ app.use(rateLimit({
 // Arquivos de mídia: nunca executar no domínio do backend (um .html/.svg enviado por um contato
 // poderia rodar script com acesso ao cookie de sessão). Sem sniffing, sandbox e download forçado.
 const DOWNLOAD_ONLY = new Set([".html", ".htm", ".xhtml", ".svg", ".xml", ".js", ".mjs", ".css", ".php", ".shtml"]);
-app.use("/public", express.static(uploadConfig.directory, {
+app.use("/public", mediaAuth, express.static(uploadConfig.directory, {
   dotfiles: "deny",
   index: false,
   setHeaders: (res, filePath) => {

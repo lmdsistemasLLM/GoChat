@@ -6,29 +6,25 @@ const api = axios.create({ baseURL: BACKEND_URL, withCredentials: true });
 
 export const openApi = axios.create({ baseURL: BACKEND_URL });
 
-const TOKEN_KEY = "token";
+// O access token (15 min) fica só na memória da aba: um script injetado na página não acha o
+// token no localStorage. Ao abrir/recarregar a página, a sessão é restaurada pelo cookie httpOnly
+// de refresh (POST /auth/refresh_token), que scripts também não conseguem ler.
+let accessToken = null;
 
-export const getToken = () => {
-  try {
-    return JSON.parse(localStorage.getItem(TOKEN_KEY) || "null");
-  } catch {
-    return null;
-  }
-};
+// Versões antigas guardavam o token no localStorage: remove a cópia que tiver ficado
+try {
+  localStorage.removeItem("token");
+} catch {
+  /* modo privado */
+}
+
+export const getToken = () => accessToken;
 
 export const setToken = token => {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, JSON.stringify(token));
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    /* modo privado */
-  }
+  accessToken = token || null;
   if (token) api.defaults.headers.Authorization = `Bearer ${token}`;
   else delete api.defaults.headers.Authorization;
 };
-
-const initial = getToken();
-if (initial) api.defaults.headers.Authorization = `Bearer ${initial}`;
 
 // Renovação automática do access token via cookie de refresh (POST /auth/refresh_token)
 let refreshing = null;
