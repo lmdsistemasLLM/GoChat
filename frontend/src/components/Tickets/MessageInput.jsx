@@ -18,7 +18,7 @@ import Description from "@mui/icons-material/Description";
 import Add from "@mui/icons-material/Add";
 import Mp3Recorder from "../../utils/mp3Recorder";
 import { useAuth } from "../../context/AuthContext";
-import api from "../../services/api";
+import api, { mediaUrl } from "../../services/api";
 import toastError from "../../errors/toastError";
 
 const EmojiPicker = lazy(() => import("./EmojiPicker"));
@@ -113,7 +113,10 @@ const MessageInput = ({ ticket, replyTo, onCancelReply, droppedFiles }) => {
     setText(quick.message ?? "");
     if (quick.mediaPath) {
       try {
-        const blob = await (await fetch(quick.mediaPath)).blob();
+        // credentials: o arquivo só é entregue com o cookie de sessão
+        const res = await fetch(mediaUrl(quick.mediaPath), { credentials: "include" });
+        if (!res.ok) throw new Error(String(res.status));
+        const blob = await res.blob();
         setFiles(prev => [...prev, new File([blob], quick.mediaName || "arquivo", { type: blob.type })]);
       } catch {
         /* mídia indisponível */

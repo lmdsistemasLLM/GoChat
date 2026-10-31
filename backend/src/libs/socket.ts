@@ -2,7 +2,7 @@ import { Server as HttpServer } from "http";
 import { Server, Socket } from "socket.io";
 import jwt from "jsonwebtoken";
 import authConfig from "../config/auth.js";
-import { env } from "../config/env.js";
+import { corsOrigin } from "../helpers/Origins.js";
 import User from "../models/User.js";
 import logger from "../utils/logger.js";
 
@@ -15,7 +15,7 @@ interface TokenPayload { id: number; profile: string; companyId: number; super: 
 // uuid do ticket aberto na tela (joinChatBox) e "user-{id}".
 export const initIO = (httpServer: HttpServer): Server => {
   io = new Server(httpServer, {
-    cors: { origin: env.frontendUrl, credentials: true }
+    cors: { origin: corsOrigin, credentials: true }
   });
 
   const companies = io.of(/^\/\d+$/);

@@ -1,6 +1,12 @@
 import axios from "axios";
 
-export const BACKEND_URL = import.meta.env.REACT_APP_BACKEND_URL || "http://localhost:8080";
+// Backend: REACT_APP_BACKEND_URL (produção) ou o mesmo endereço pelo qual esta página foi aberta, na
+// porta 8080. Assim quem abre http://192.168.x.x:3000 na rede usa http://192.168.x.x:8080 sozinho.
+export const BACKEND_URL =
+  import.meta.env.REACT_APP_BACKEND_URL || `${window.location.protocol}//${window.location.hostname}:8080`;
+
+// Mídias vêm do backend como caminho relativo (/public/...): completa com o endereço do backend
+export const mediaUrl = path => (path && path.startsWith("/public/") ? `${BACKEND_URL}${path}` : path || null);
 
 const api = axios.create({ baseURL: BACKEND_URL, withCredentials: true });
 

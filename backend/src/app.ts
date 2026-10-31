@@ -6,12 +6,12 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { ValidationError as SequelizeValidationError } from "sequelize";
-import { env } from "./config/env.js";
 import uploadConfig from "./config/upload.js";
 import routes from "./routes/index.js";
 import AppError from "./errors/AppError.js";
 import logger from "./utils/logger.js";
 import { securityLog } from "./helpers/Security.js";
+import { corsOrigin } from "./helpers/Origins.js";
 import mediaAuth from "./middleware/mediaAuth.js";
 
 const app = express();
@@ -32,7 +32,7 @@ app.use(helmet({
   // HSTS só tem efeito em HTTPS; 180 dias, incluindo subdomínios
   strictTransportSecurity: { maxAge: 15552000, includeSubDomains: true }
 }));
-app.use(cors({ credentials: true, origin: env.frontendUrl }));
+app.use(cors({ credentials: true, origin: corsOrigin }));
 app.use(cookieParser());
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));

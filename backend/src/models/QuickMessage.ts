@@ -1,7 +1,6 @@
 import { Table, Column, Model, DataType, ForeignKey, BelongsTo } from "sequelize-typescript";
 import Company from "./Company.js";
 import User from "./User.js";
-import { env } from "../config/env.js";
 
 @Table({ tableName: "QuickMessages" })
 class QuickMessage extends Model {
@@ -12,7 +11,7 @@ class QuickMessage extends Model {
     type: DataType.STRING,
     get(this: QuickMessage) {
       const file = this.getDataValue("mediaPath");
-      return file ? `${env.backendUrl}/public/company${this.getDataValue("companyId")}/${file}` : null;
+      return file ? `/public/company${this.getDataValue("companyId")}/${file}` : null;
     }
   })
   mediaPath: string;

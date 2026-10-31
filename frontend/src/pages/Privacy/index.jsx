@@ -8,11 +8,11 @@ import ArrowBack from "@mui/icons-material/ArrowBack";
 // (Lei 13.709/2018) para este sistema e deve ser revisado pelo seu jurídico.
 // ============================================================================================
 const CONTROLLER = {
-  name: "[LMD SISTEMAS LTDA]",
-  document: "[05.035.835/0001-09]",
-  address: "[Rua Benedito Valadares, 131 - Barra, Muriaé-MG]",
-  dpoName: "[LMD SISTEMAS (DPO)]",
-  dpoEmail: "[suporte.lmdsistemas@gmail.com]"
+  name: "LMD SISTEMAS LTDA",
+  document: "05.035.835/0001-09",
+  address: "Rua Benedito Valadares, 131 - Barra, Muriaé-MG",
+  dpoName: "LMD SISTEMAS (DPO)",
+  dpoEmail: "suporte.lmdsistemas@gmail.com"
 };
 const UPDATED_AT = "30/10/2026";
 const APP_NAME = "ConnexaChat";

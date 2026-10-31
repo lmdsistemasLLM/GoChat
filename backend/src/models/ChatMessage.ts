@@ -1,7 +1,6 @@
 import { Table, Column, Model, DataType, ForeignKey, BelongsTo } from "sequelize-typescript";
 import Chat from "./Chat.js";
 import User from "./User.js";
-import { env } from "../config/env.js";
 
 @Table({ tableName: "ChatMessages" })
 class ChatMessage extends Model {
@@ -17,7 +16,7 @@ class ChatMessage extends Model {
     type: DataType.STRING,
     get(this: ChatMessage) {
       const file = this.getDataValue("mediaPath");
-      return file ? `${env.backendUrl}/public/${file}` : null;
+      return file ? `/public/${file}` : null;
     }
   })
   mediaPath: string;

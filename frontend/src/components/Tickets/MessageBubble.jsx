@@ -13,7 +13,8 @@ import PhoneMissed from "@mui/icons-material/PhoneMissed";
 import Lock from "@mui/icons-material/LockOutlined";
 import Reply from "@mui/icons-material/Reply";
 import { format } from "date-fns";
-import { toDate } from "../../utils/format";
+import { toDate } from "../../utils/format";
+import { mediaUrl } from "../../services/api";
 
 const Ack = ({ ack }) => {
   if (ack === 0) return <AccessTime sx={{ fontSize: 14 }} titleAccess="Pendente" />;
@@ -52,7 +53,7 @@ const vcardInfo = body => {
 
 const Media = ({ message }) => {
   const { t } = useTranslation();
-  const url = message.mediaUrl;
+  const url = mediaUrl(message.mediaUrl);
   switch (message.mediaType) {
     case "image":
     case "sticker":

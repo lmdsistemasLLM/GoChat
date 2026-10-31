@@ -4,7 +4,6 @@ import Contact from "./Contact.js";
 import Company from "./Company.js";
 import Queue from "./Queue.js";
 import User from "./User.js";
-import { env } from "../config/env.js";
 
 @Table({ tableName: "Messages", indexes: [{ fields: ["ticketId"] }, { fields: ["wid"] }] })
 class Message extends Model {
@@ -21,7 +20,7 @@ class Message extends Model {
       const file = this.getDataValue("mediaUrl");
       if (!file) return null;
       if (/^https?:\/\//.test(file)) return file;
-      return `${env.backendUrl}/public/company${this.getDataValue("companyId")}/${file}`;
+      return `/public/company${this.getDataValue("companyId")}/${file}`;
     }
   })
   mediaUrl: string;

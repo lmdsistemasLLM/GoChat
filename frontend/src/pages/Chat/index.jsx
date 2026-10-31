@@ -18,7 +18,7 @@ import { formatDistanceToNowStrict, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { SearchField, EmptyState } from "../../components/Page";
 import ConfirmationModal from "../../components/ConfirmationModal";
-import api, { BACKEND_URL } from "../../services/api";
+import api, { BACKEND_URL, mediaUrl } from "../../services/api";
 import toastError from "../../errors/toastError";
 import { useAuth } from "../../context/AuthContext";
 import { getSocket } from "../../services/socket";
@@ -171,8 +171,8 @@ const ChatMessages = ({ chat, onBack }) => {
                 ) : (
                   <>
                     {m.mediaPath && (/\.(png|jpe?g|gif|webp)$/i.test(m.mediaPath)
-                      ? <Box component="img" src={m.mediaPath} alt={m.mediaName} sx={{ maxWidth: 260, borderRadius: 1, display: "block" }} />
-                      : <a href={m.mediaPath} target="_blank" rel="noopener noreferrer">{m.mediaName}</a>)}
+                      ? <Box component="img" src={mediaUrl(m.mediaPath)} alt={m.mediaName} sx={{ maxWidth: 260, borderRadius: 1, display: "block" }} />
+                      : <a href={mediaUrl(m.mediaPath)} target="_blank" rel="noopener noreferrer">{m.mediaName}</a>)}
                     {m.message && <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", pr: 2 }}>{m.message}</Typography>}
                   </>
                 )}
