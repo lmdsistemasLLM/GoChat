@@ -83,7 +83,15 @@ Já ativo no código:
 - **Sessão**: access token JWT de 15 min (HS256 fixo) + refresh token em cookie `httpOnly`, `sameSite=lax`,
   `secure` em produção.
 - **Cabeçalhos**: helmet (HSTS, nosniff, frame-options etc.), CORS restrito ao `FRONTEND_URL`, sem `x-powered-by`.
-- **Mídias** (`/public`): servidas com `nosniff` e CSP `sandbox`; HTML/SVG/JS são sempre baixados, nunca executados.
+- **Mídias** (`/public`): só abrem com o cookie de sessão de um usuário logado da **própria empresa** (super admin vê
+  todas); servidas com `nosniff` e CSP `sandbox`; HTML/SVG/JS são sempre baixados, nunca executados.
+- **Token de acesso** só na memória da aba (não fica no `localStorage`); a sessão volta pelo cookie `httpOnly`.
+- **Criptografia em repouso** (AES-256-GCM, chave `ENCRYPTION_KEY` do `.env`): tokens das conexões no banco e as
+  chaves das sessões do WhatsApp em `backend/sessions`. **Guarde a `ENCRYPTION_KEY` em backup separado**: sem ela
+  as sessões precisam de novo QR Code e os tokens precisam ser recadastrados.
+- **Banco**: a aplicação usa o usuário `connexachat_app` (sem superusuário), dono só das tabelas do ConnexaChat.
+  Para criar em outro servidor: com o `.env` apontando para o administrador, rode `cd backend && npm run db:app-user`
+  (gera a senha, transfere a posse das tabelas e troca o `.env`; o anterior fica em `.env.backup-postgres-admin`).
 - **Banco**: consultas parametrizadas (Sequelize/replacements) e isolamento por empresa (`companyId`) em todas as rotas.
 - **Monitoramento**: eventos `security` (login com erro/bloqueado, acesso negado, rate limit) em
   `backend/logs/backend.log`.
@@ -95,8 +103,9 @@ Ao publicar em produção:
 
 1. Coloque o sistema atrás de um proxy com **HTTPS** (Nginx ou Caddy com Let's Encrypt) e use
    `NODE_ENV=production` e `FORCE_HTTPS=true` no `backend/.env`.
-2. Use um usuário próprio no PostgreSQL (não o `postgres`) e mantenha o banco e o Redis ouvindo só em `127.0.0.1`.
-3. Gere segredos novos (`JWT_SECRET`, `JWT_REFRESH_SECRET`, senha do banco) — veja `backend/.env.example`.
+2. Crie o usuário próprio do banco (`npm run db:app-user`) e mantenha o banco e o Redis ouvindo só em `127.0.0.1`.
+3. Gere segredos novos (`JWT_SECRET`, `JWT_REFRESH_SECRET`, `ENCRYPTION_KEY`, senha do banco) — veja `backend/.env.example`.
+   Rode o backend com `npm start` (sem o modo de recarga automática do `npm run dev`).
 4. Faça backup do banco e da pasta `backend/sessions` (chaves das sessões do WhatsApp).
 
 ## Ainda não implementado (próximas fases do roteiro §10)

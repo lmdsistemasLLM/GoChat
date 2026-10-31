@@ -8,7 +8,8 @@
     "watch": "tsc -w",
     "start": "node dist/server.js",
     "dev": "tsc && node --watch dist/server.js",
-    "db:seed": "node dist/database/seed.js"
+    "db:seed": "node dist/database/seed.js",
+    "db:app-user": "node scripts/create-app-db-user.mjs"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "7.0.0-rc14",
