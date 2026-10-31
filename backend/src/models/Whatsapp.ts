@@ -5,6 +5,7 @@ import Company from "./Company.js";
 import Queue from "./Queue.js";
 import WhatsappQueue from "./WhatsappQueue.js";
 import Ticket from "./Ticket.js";
+import { decryptNullable, encryptNullable, lookupHash } from "../helpers/Crypto.js";
 
 // Conexão (canal). channel: whatsapp | whatsapp_oficial | facebook | instagram | telegram
 @Table({ tableName: "Whatsapps" })
@@ -53,8 +54,19 @@ class Whatsapp extends Model {
   @Column({ type: DataType.INTEGER, defaultValue: 0 }) expiresTicketNPS: number;
   @Column({ type: DataType.INTEGER, defaultValue: 3 }) maxUseBotQueuesNPS: number;
 
-  // Token para integração externa (API /api/messages/send)
-  @Column({ type: DataType.STRING }) token: string;
+  // Token para integração externa (API /api/messages/send) e caminho do webhook da API Oficial.
+  // Guardado cifrado (AES-GCM); a busca por token usa tokenHash (HMAC), preenchido pelo setter.
+  @Column({
+    type: DataType.TEXT,
+    get(this: Whatsapp) { return decryptNullable(this.getDataValue("token")); },
+    set(this: Whatsapp, value: string | null) {
+      this.setDataValue("token", encryptNullable(value));
+      this.setDataValue("tokenHash", value ? lookupHash(value) : null);
+    }
+  })
+  token: string;
+
+  @Column({ type: DataType.STRING(64) }) tokenHash: string;
 
   // Integrações
   @Column({ type: DataType.INTEGER }) promptId: number;
@@ -101,7 +113,13 @@ class Whatsapp extends Model {
   @Column({ type: DataType.BOOLEAN, defaultValue: false }) isOficial: boolean;
   @Column({ type: DataType.STRING }) phone_number_id: string;
   @Column({ type: DataType.STRING }) waba_id: string;
-  @Column({ type: DataType.TEXT }) send_token: string;
+  // Token de acesso da Meta: guardado cifrado
+  @Column({
+    type: DataType.TEXT,
+    get(this: Whatsapp) { return decryptNullable(this.getDataValue("send_token")); },
+    set(this: Whatsapp, value: string | null) { this.setDataValue("send_token", encryptNullable(value)); }
+  })
+  send_token: string;
   @Column({ type: DataType.STRING }) business_id: string;
   @Column({ type: DataType.STRING }) phone_number: string;
 

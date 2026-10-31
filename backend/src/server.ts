@@ -4,6 +4,7 @@ import app from "./app.js";
 import { env } from "./config/env.js";
 import sequelize from "./database/index.js";
 import { runSeed } from "./database/seed.js";
+import { migrateSecrets } from "./helpers/MigrateSecrets.js";
 import { initIO } from "./libs/socket.js";
 import { StartAllWhatsAppsSessions } from "./services/WbotServices/StartWhatsAppSession.js";
 import { startQueues } from "./jobs/queues.js";
@@ -17,6 +18,7 @@ const start = async (): Promise<void> => {
   // Cria/ajusta as tabelas a partir dos models (alter mantém os dados)
   await sequelize.sync({ alter: true });
   await runSeed();
+  await migrateSecrets();
 
   const server = http.createServer(app);
   initIO(server);

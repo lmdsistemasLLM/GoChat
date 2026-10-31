@@ -3,9 +3,9 @@ import makeWASocket, {
   DisconnectReason,
   WASocket,
   fetchLatestBaileysVersion,
-  makeCacheableSignalKeyStore,
-  useMultiFileAuthState
+  makeCacheableSignalKeyStore
 } from "@whiskeysockets/baileys";
+import { useEncryptedMultiFileAuthState } from "./encryptedAuthState.js";
 import path from "path";
 import fs from "fs";
 import pino from "pino";
@@ -77,7 +77,8 @@ export const initWASocket = async (whatsapp: Whatsapp, options: InitOptions = {}
     sessions.delete(id);
     try { previous.end(undefined); } catch { /* já fechado */ }
   }
-  const { state, saveCreds } = await useMultiFileAuthState(sessionPath(id));
+  // Chaves da sessão gravadas cifradas (AES-256-GCM); arquivos antigos em texto são convertidos aqui
+  const { state, saveCreds } = await useEncryptedMultiFileAuthState(sessionPath(id));
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined as any }));
 
   const sock = makeWASocket({

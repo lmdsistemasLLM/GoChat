@@ -20,6 +20,8 @@ export const env = {
   },
   jwtSecret: required("JWT_SECRET"),
   jwtRefreshSecret: required("JWT_REFRESH_SECRET"),
+  // Chave AES-256 (32 bytes, base64) para dados sensíveis em repouso. Perder a chave = perder esses dados.
+  encryptionKey: required("ENCRYPTION_KEY"),
   redisUri: process.env.REDIS_URI || "redis://127.0.0.1:6379",
   adminEmail: process.env.ADMIN_EMAIL || "admin@admin.com",
   adminPassword: process.env.ADMIN_PASSWORD || "",

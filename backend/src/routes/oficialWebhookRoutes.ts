@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import mime from "mime-types";
 import Whatsapp from "../models/Whatsapp.js";
+import { lookupHash } from "../helpers/Crypto.js";
 import Message from "../models/Message.js";
 import CreateOrUpdateContactService from "../services/ContactServices/CreateOrUpdateContactService.js";
 import FindOrCreateTicketService from "../services/TicketServices/FindOrCreateTicketService.js";
@@ -18,7 +19,7 @@ import logger from "../utils/logger.js";
 const routes = Router();
 
 routes.get("/webhook/oficial/:token", async (req, res) => {
-  const whatsapp = await Whatsapp.findOne({ where: { token: req.params.token, channel: "whatsapp_oficial" } });
+  const whatsapp = await Whatsapp.findOne({ where: { tokenHash: lookupHash(req.params.token), channel: "whatsapp_oficial" } });
   if (whatsapp && req.query["hub.mode"] === "subscribe" && req.query["hub.verify_token"] === whatsapp.token) {
     res.status(200).send(String(req.query["hub.challenge"]));
     return;
@@ -31,7 +32,7 @@ const ACK: Record<string, number> = { sent: 1, delivered: 2, read: 3 };
 routes.post("/webhook/oficial/:token", async (req, res) => {
   res.sendStatus(200); // a Meta exige resposta rápida
   try {
-    const whatsapp = await Whatsapp.findOne({ where: { token: req.params.token, channel: "whatsapp_oficial" }, include: ["queues"] });
+    const whatsapp = await Whatsapp.findOne({ where: { tokenHash: lookupHash(req.params.token), channel: "whatsapp_oficial" }, include: ["queues"] });
     if (!whatsapp) return;
     const { companyId } = whatsapp;
 

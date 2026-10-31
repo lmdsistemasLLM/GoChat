@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from "express";
 import multer from "multer";
+import { lookupHash } from "../helpers/Crypto.js";
 import AppError from "../errors/AppError.js";
 import uploadConfig from "../config/upload.js";
 import Whatsapp from "../models/Whatsapp.js";
@@ -28,7 +29,7 @@ declare global {
 const isApiAuth = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, "").trim();
   if (!token) throw new AppError("ERR_SESSION_EXPIRED", 401);
-  const whatsapp = await Whatsapp.findOne({ where: { token } });
+  const whatsapp = await Whatsapp.findOne({ where: { tokenHash: lookupHash(token) } });
   if (!whatsapp) throw new AppError("ERR_SESSION_EXPIRED", 401);
   const company = await Company.findByPk(whatsapp.companyId, { include: [{ model: Plan, as: "plan" }] });
   if (company?.plan && !company.plan.useExternalApi) throw new AppError("ERR_NO_PERMISSION", 403);
