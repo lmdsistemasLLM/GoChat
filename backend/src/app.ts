@@ -50,6 +50,21 @@ app.use(rateLimit({
   }
 }));
 
+// Diagnóstico: pedidos lentos, com erro 5xx ou cuja conexão caiu antes da resposta (o navegador mostra
+// "Network Error" nesse caso) ficam registrados no log
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on("close", () => {
+    const ms = Date.now() - start;
+    if (!res.writableFinished) {
+      logger.warn({ method: req.method, path: req.originalUrl.split("?")[0], ms }, "Requisição interrompida antes da resposta");
+    } else if (ms > 8000 || res.statusCode >= 500) {
+      logger.warn({ method: req.method, path: req.originalUrl.split("?")[0], status: res.statusCode, ms }, "Requisição lenta ou com erro");
+    }
+  });
+  next();
+});
+
 // Arquivos de mídia: nunca executar no domínio do backend (um .html/.svg enviado por um contato
 // poderia rodar script com acesso ao cookie de sessão). Sem sniffing, sandbox e download forçado.
 const DOWNLOAD_ONLY = new Set([".html", ".htm", ".xhtml", ".svg", ".xml", ".js", ".mjs", ".css", ".php", ".shtml"]);

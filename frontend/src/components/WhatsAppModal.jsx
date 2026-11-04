@@ -9,7 +9,8 @@ import ContentCopy from "@mui/icons-material/ContentCopy";
 import Refresh from "@mui/icons-material/Refresh";
 import SchedulesForm from "./SchedulesForm";
 import api, { BACKEND_URL } from "../services/api";
-import toastError from "../errors/toastError";
+import toastError from "../errors/toastError";
+import { SHOW_CONNECTION_INTEGRATIONS } from "../config/features";
 
 const EMPTY = {
   name: "", isDefault: false, allowGroup: false, groupAsTicket: false, channel: "whatsapp", isOficial: false,
@@ -105,7 +106,7 @@ const WhatsAppModal = ({ open, onClose, whatsappId, oficial = false }) => {
         <Tab value="general" label={t("whatsappModal.tabs.general")} />
         <Tab value="messages" label={t("whatsappModal.tabs.messages")} />
         <Tab value="nps" label={t("whatsappModal.tabs.assessments")} />
-        <Tab value="integrations" label={t("whatsappModal.tabs.integrations")} />
+        {SHOW_CONNECTION_INTEGRATIONS && <Tab value="integrations" label={t("whatsappModal.tabs.integrations")} />}
         {scheduleType === "connection" && <Tab value="schedules" label={t("whatsappModal.tabs.schedules")} />}
       </Tabs>
       <DialogContent>

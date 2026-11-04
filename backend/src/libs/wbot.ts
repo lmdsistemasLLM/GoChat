@@ -143,6 +143,14 @@ export const initWASocket = async (whatsapp: Whatsapp, options: InitOptions = {}
     if (connection === "close") {
       const statusCode = (lastDisconnect?.error as any)?.output?.statusCode;
       sessions.delete(id);
+      // Motivo da queda (401 = aparelho desconectado pelo celular/WhatsApp, 440 = sessão aberta em
+      // outro lugar, 428/408 = conexão perdida, 515 = reinício pedido pelo WhatsApp)
+      logger.warn({
+        id, statusCode,
+        reason: Object.entries(DisconnectReason).find(([, code]) => code === statusCode)?.[0] ?? "desconhecido",
+        error: (lastDisconnect?.error as Error | undefined)?.message,
+        data: (lastDisconnect?.error as any)?.data
+      }, "Sessão WhatsApp encerrada");
 
       if (statusCode === DisconnectReason.loggedOut || statusCode === 403) {
         deleteSessionFiles(id);

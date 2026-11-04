@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import { useTranslation } from "react-i18next";
 import {
   Box, Chip, CircularProgress, IconButton, InputBase, List, ListItemButton, ListItemText, Menu, MenuItem, Paper,
@@ -57,6 +58,9 @@ const MessageInput = ({ ticket, replyTo, onCancelReply, droppedFiles }) => {
   const [attachAnchor, setAttachAnchor] = useState(null);
   const inputRef = useRef(null);
   const fileRef = useRef(null);
+  // Id da mensagem em envio: se der erro de rede e o atendente tentar de novo a MESMA mensagem,
+  // o servidor reconhece o id e não manda duplicado para o cliente
+  const pending = useRef(null);
   const timer = useRef(null);
   const recorder = useRef(null);
 
@@ -125,6 +129,15 @@ const MessageInput = ({ ticket, replyTo, onCancelReply, droppedFiles }) => {
     inputRef.current?.focus();
   };
 
+  const messageId = () => {
+    const signature = JSON.stringify([ticket.id, text.trim(), isPrivate, files.map(f => `${f.name}:${f.size}`)]);
+    if (!pending.current || pending.current.signature !== signature) {
+      const id = window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      pending.current = { id, signature };
+    }
+    return pending.current.id;
+  };
+
   const send = async () => {
     if (sending || (!text.trim() && files.length === 0)) return;
     setSending(true);
@@ -135,6 +148,7 @@ const MessageInput = ({ ticket, replyTo, onCancelReply, droppedFiles }) => {
         form.append("body", text);
         form.append("signMessage", String(sign && !isPrivate));
         form.append("isPrivate", String(isPrivate));
+        form.append("clientMessageId", messageId());
         if (replyTo) form.append("quotedMsg", JSON.stringify({ id: replyTo.id }));
         await api.post(`/messages/${ticket.id}`, form);
       } else {
@@ -142,11 +156,13 @@ const MessageInput = ({ ticket, replyTo, onCancelReply, droppedFiles }) => {
           body: text.trim(),
           signMessage: sign && !isPrivate,
           isPrivate,
-          quotedMsg: replyTo ? { id: replyTo.id } : undefined
+          quotedMsg: replyTo ? { id: replyTo.id } : undefined,
+          clientMessageId: messageId()
         });
       }
       setText("");
       setFiles([]);
+      pending.current = null;
       onCancelReply();
     } catch (err) {
       toastError(err);
@@ -174,6 +190,12 @@ const MessageInput = ({ ticket, replyTo, onCancelReply, droppedFiles }) => {
   };
 
   const startRecording = async () => {
+    // O navegador só libera o microfone em HTTPS ou em localhost. Aberto pelo IP da rede
+    // (http://192.168.x.x) o navigator.mediaDevices nem existe.
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toast.error("Gravação de áudio indisponível: o navegador só libera o microfone em conexão segura (HTTPS) ou em localhost. Pelo IP da rede, use HTTPS ou anexe um arquivo de áudio.", { toastId: "mic-insecure", autoClose: 9000 });
+      return;
+    }
     try {
       recorder.current = new Mp3Recorder(128);
       await recorder.current.start();

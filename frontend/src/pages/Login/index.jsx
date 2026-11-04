@@ -7,7 +7,8 @@ import {
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import { useAuth } from "../../context/AuthContext";
-import { i18n } from "../../translate/i18n";
+import { i18n } from "../../translate/i18n";
+import { SHOW_LANGUAGE } from "../../config/features";
 
 const APP_NAME = import.meta.env.REACT_APP_NAME_SYSTEM || "ConnexaChat";
 
@@ -108,7 +109,7 @@ const Login = () => {
           </Stack>
         </Box>
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 3 }}>
-          <LanguageSelect />
+          {SHOW_LANGUAGE ? <LanguageSelect /> : <span />}
           <Typography variant="caption" color="text.secondary">v5.1</Typography>
         </Stack>
       </Paper>

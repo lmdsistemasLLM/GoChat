@@ -1,4 +1,5 @@
-import { Router } from "express";
+import { Router, Request } from "express";
+import fs from "fs";
 import multer from "multer";
 import path from "path";
 import isAuth from "../middleware/isAuth.js";
@@ -12,6 +13,7 @@ import { messageIncludes } from "../services/MessageServices/CreateMessageServic
 import { contactJid, sendMedia, sendText } from "../services/MessageServices/SendMessageService.js";
 import { getWbot } from "../libs/wbot.js";
 import { emitToCompany } from "../libs/socket.js";
+import logger from "../utils/logger.js";
 import { emitTicketUpdate } from "../services/TicketServices/TicketEvents.js";
 
 const routes = Router();
@@ -68,11 +70,49 @@ routes.post("/messages/forward", isAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
+// Envios já processados por id gerado no navegador (clientMessageId). Se a resposta se perder no caminho
+// ("Network Error") e o atendente tentar de novo, a mesma mensagem não é reenviada ao cliente.
+const recentSends = new Map<string, { at: number; done: Promise<unknown> }>();
+const DEDUPE_MS = 5 * 60 * 1000;
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of recentSends) if (now - v.at > DEDUPE_MS) recentSends.delete(k);
+}, 60_000).unref();
+
 // POST /messages/:ticketId — texto ou mídias (campo "medias")
 routes.post("/messages/:ticketId", isAuth, upload.array("medias"), async (req, res) => {
+  const files = (req.files as Express.Multer.File[]) ?? [];
+  const clientId = String(req.body.clientMessageId ?? "").slice(0, 80);
+  const dedupeKey = clientId ? `${req.user.id}:${req.params.ticketId}:${clientId}` : "";
+  const previous = dedupeKey ? recentSends.get(dedupeKey) : undefined;
+  if (previous) {
+    files.forEach(f => fs.unlink(f.path, () => undefined));
+    await previous.done.catch(() => undefined);
+    logger.info({ ticketId: req.params.ticketId, userId: req.user.id }, "Envio repetido ignorado (já processado)");
+    res.json({ ok: true, duplicate: true });
+    return;
+  }
+  let finish: (v?: unknown) => void = () => undefined;
+  let fail: (e: unknown) => void = () => undefined;
+  if (dedupeKey) {
+    const done = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
+    recentSends.set(dedupeKey, { at: Date.now(), done });
+  }
+  try {
+    await handleSend(req, files);
+    finish();
+  } catch (err) {
+    // Falhou de verdade: libera para tentar de novo
+    if (dedupeKey) recentSends.delete(dedupeKey);
+    fail(err);
+    throw err;
+  }
+  res.json({ ok: true });
+});
+
+const handleSend = async (req: Request, files: Express.Multer.File[]): Promise<void> => {
   const ticket = await ShowTicketService(Number(req.params.ticketId), req.user.companyId);
   const { body = "", quotedMsg, isPrivate } = req.body;
-  const files = (req.files as Express.Multer.File[]) ?? [];
   const user = await User.findByPk(req.user.id);
   const privateMsg = isPrivate === true || isPrivate === "true";
 
@@ -102,9 +142,7 @@ routes.post("/messages/:ticketId", isAuth, upload.array("medias"), async (req, r
   } else {
     await sendText(ticket, signed(body), { quotedMsg: quoted, userId: req.user.id, isPrivate: privateMsg });
   }
-
-  res.json({ ok: true });
-});
+};
 
 // Apagar mensagem (para todos)
 routes.delete("/messages/:messageId", isAuth, async (req, res) => {

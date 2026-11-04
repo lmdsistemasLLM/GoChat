@@ -20,7 +20,7 @@ import { useColorMode } from "../context/ColorModeContext";
 import { BACKEND_URL } from "../services/api";
 import api from "../services/api";
 import { i18n } from "../translate/i18n";
-import { SHOW_BILLING } from "../config/features";
+import { SHOW_BILLING, SHOW_LANGUAGE } from "../config/features";
 
 const DRAWER = 248;
 const DRAWER_COLLAPSED = 68;
@@ -122,9 +122,11 @@ const MainLayout = ({ children }) => {
               )}
             </Typography>
 
-            <Tooltip title={t("languages.undefined")}>
-              <IconButton onClick={e => setLangAnchor(e.currentTarget)} aria-label={t("languages.undefined")}><Translate /></IconButton>
-            </Tooltip>
+            {SHOW_LANGUAGE && (
+              <Tooltip title={t("languages.undefined")}>
+                <IconButton onClick={e => setLangAnchor(e.currentTarget)} aria-label={t("languages.undefined")}><Translate /></IconButton>
+              </Tooltip>
+            )}
             <Menu anchorEl={langAnchor} open={Boolean(langAnchor)} onClose={() => setLangAnchor(null)}>
               {["pt-BR", "en", "es"].map(lng => (
                 <MenuItem key={lng} selected={i18n.language === lng} onClick={() => changeLanguage(lng)}>{t(`languages.${lng}`)}</MenuItem>
