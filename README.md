@@ -9,6 +9,18 @@ socket, o modelo de dados e os textos da interface seguem o documento.
 | Backend (`backend/`) | Node.js + Express 5 + TypeScript, Sequelize + PostgreSQL, Bull + Redis, Socket.IO (namespace por empresa), Baileys v7 (WhatsApp QR / código de pareamento), Meta Cloud API (WhatsApp Oficial) |
 | Frontend (`frontend/`) | React 18 + Material-UI + react-router v5 + i18next (textos pt-BR extraídos do Apêndice A), Formik/Yup, Recharts, socket.io-client |
 
+## Ligar e desligar (dia a dia)
+
+- **Ligar:** dois cliques em `Iniciar ConnexaChat.cmd` (na pasta do projeto). Ele liga o banco, o Redis, o
+  backend e o frontend, espera tudo responder e abre o navegador. Mostra também o endereço para os outros
+  computadores da rede (`http://IP-desta-maquina:3000`).
+- **Desligar:** dois cliques em `Parar ConnexaChat.cmd`.
+- O backend e o frontend ficam em janelas minimizadas na barra de tarefas ("ConnexaChat backend" e
+  "ConnexaChat frontend"). Não feche essas janelas enquanto o sistema estiver em uso; se algo der errado, o erro
+  aparece nelas e em `backend/logs/backend.log`.
+- Dica: crie um atalho do `Iniciar ConnexaChat.cmd` na Área de Trabalho (botão direito › Enviar para ›
+  Área de trabalho). Para ligar junto com o Windows, coloque o atalho em `shell:startup` (Win+R).
+
 ## Como rodar (Windows, ambiente local)
 
 O PostgreSQL 17 e o Redis foram instalados em modo portátil em `%LOCALAPPDATA%\ConexaDeps`
