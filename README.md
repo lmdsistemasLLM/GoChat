@@ -23,7 +23,7 @@ socket, o modelo de dados e os textos da interface seguem o documento.
 
 ## Como rodar (Windows, ambiente local)
 
-O PostgreSQL 17 e o Redis foram instalados em modo portátil em `%LOCALAPPDATA%\ConexaDeps`
+O PostgreSQL 17 e o Redis foram instalados em modo portátil em `%USERPROFILE%\ConexaDeps` (ex.: `C:\Users\MEAT HOUSE\ConexaDeps`)
 (sem serviço do Windows). O PostgreSQL usa a **porta 5433** porque a 5432 já está ocupada pelo serviço
 `postgresql-13.4-Intelidata`.
 

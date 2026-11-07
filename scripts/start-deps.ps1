@@ -1,5 +1,8 @@
 # Inicia PostgreSQL (porta 5433) e Redis (porta 6379) instalados em modo portatil
-$base = "$env:LOCALAPPDATA\ConexaDeps"
+# Pasta do PostgreSQL/Redis portateis. Fica no perfil do usuario (fora do AppData) porque programas
+# instalados pela Microsoft Store, como o app do Claude, enxergam outra versao do AppData\Local.
+$base = if ($env:CONEXA_DEPS) { $env:CONEXA_DEPS } else { "$env:USERPROFILE\ConexaDeps" }
+if (-not (Test-Path "$base\pg\pgsql\bin\pg_ctl.exe")) { Write-Host "PostgreSQL nao encontrado em $base" -ForegroundColor Red; exit 1 }
 $pgBin = "$base\pg\pgsql\bin"
 
 & "$pgBin\pg_ctl.exe" -D "$base\pgdata" status *> $null

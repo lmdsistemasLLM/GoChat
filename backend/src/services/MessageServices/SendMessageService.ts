@@ -12,6 +12,7 @@ import CreateMessageService, { updateTicketLastMessage } from "./CreateMessageSe
 import { formatBody } from "../../helpers/FormatBody.js";
 import { sendOficialText, sendOficialMedia } from "../WhatsappOficial/OficialApi.js";
 import logger from "../../utils/logger.js";
+import { toVoiceNote } from "./AudioConvert.js";
 
 export const contactJid = (ticket: Ticket): string => {
   const c = ticket.contact;
@@ -120,7 +121,7 @@ interface MediaOptions {
 // filePath: caminho absoluto já salvo em public/company{id}
 export const sendMedia = async (ticket: Ticket, filePath: string, opts: MediaOptions = {}): Promise<Message> => {
   const fileName = path.basename(filePath);
-  const mimetype = mime.lookup(filePath) || "application/octet-stream";
+  let mimetype = mime.lookup(filePath) || "application/octet-stream";
   const kind = mediaKind(mimetype);
   const caption = opts.caption ? formatBody(opts.caption, ticket) : "";
   const displayName = opts.originalName ?? fileName;
@@ -132,6 +133,18 @@ export const sendMedia = async (ticket: Ticket, filePath: string, opts: MediaOpt
   if (path.dirname(path.resolve(filePath)) !== path.resolve(folder)) {
     storedName = `${Date.now()}_${fileName}`;
     fs.copyFileSync(filePath, path.join(folder, storedName));
+  }
+
+  // Áudio gravado no sistema vira mensagem de voz (OGG/Opus + ptt), como um áudio gravado no celular
+  let voiceNote = false;
+  if (kind === "audio" && opts.isRecordedAudio) {
+    const ogg = await toVoiceNote(path.join(folder, storedName));
+    if (ogg) {
+      fs.unlink(path.join(folder, storedName), () => undefined);
+      storedName = path.basename(ogg);
+      mimetype = "audio/ogg; codecs=opus";
+      voiceNote = true;
+    }
   }
 
   if (opts.isPrivate) {
@@ -153,8 +166,8 @@ export const sendMedia = async (ticket: Ticket, filePath: string, opts: MediaOpt
     let content: AnyMessageContent;
     if (kind === "image") content = { image: buffer, caption, mimetype };
     else if (kind === "video") content = { video: buffer, caption, mimetype };
-    // Áudio gravado no navegador chega em MP3 (mic-recorder); enviado como áudio comum
-    else if (kind === "audio") content = { audio: buffer, mimetype: mimetype === "audio/mp3" ? "audio/mpeg" : mimetype, ptt: false };
+    // Gravado no sistema: mensagem de voz (ptt). Arquivo de áudio anexado: vai como arquivo de áudio
+    else if (kind === "audio") content = { audio: buffer, mimetype: mimetype === "audio/mp3" ? "audio/mpeg" : mimetype, ptt: voiceNote };
     else content = { document: buffer, mimetype, fileName: displayName, caption };
 
     try {
