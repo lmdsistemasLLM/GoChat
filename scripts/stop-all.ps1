@@ -10,6 +10,15 @@ $procs = Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
 foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
 Write-Host "Backend/frontend encerrados: $(@($procs).Count) processo(s)."
 
+# Abertos em janela de Administrador o Windows esconde a linha de comando: encerra pelo dono das portas
+foreach ($port in 3000, 8080) {
+  $owner = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty OwningProcess
+  if ($owner -and (Get-Process -Id $owner -ErrorAction SilentlyContinue).Name -eq "node") {
+    try { Stop-Process -Id $owner -Force -ErrorAction Stop }
+    catch { Write-Host "Não consegui encerrar o processo da porta $port. Feche a janela dele ou rode como Administrador." -ForegroundColor Yellow }
+  }
+}
+
 # Fecha as janelas minimizadas abertas pelo start-all
 Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" |
   Where-Object { $_.CommandLine -match 'title ConnexaChat (backend|frontend)' } |

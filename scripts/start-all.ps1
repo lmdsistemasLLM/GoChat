@@ -17,6 +17,11 @@ Write-Host "== ConnexaChat ==" -ForegroundColor Cyan
 Write-Host "[1/3] Banco de dados e Redis..."
 & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "start-deps.ps1")
 
+# Certificado HTTPS da rede local (necessário para o microfone quando se acessa pelo IP)
+if (-not (Test-Path (Join-Path $root "certs\server.crt"))) {
+  & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "generate-https-cert.ps1")
+}
+
 # 2) Backend: compila e roda sem recarga automática (mais estável no dia a dia)
 if (Test-Port 8080) {
   Write-Host "[2/3] Backend já está rodando (porta 8080)."
@@ -53,8 +58,9 @@ $lan = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
   Where-Object { $_.IPAddress -match '^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)' -and $_.PrefixOrigin -ne 'WellKnown' } |
   Select-Object -First 1 -ExpandProperty IPAddress
 
+$scheme = if (Test-Path (Join-Path $root "certs\server.crt")) { "https" } else { "http" }
 Write-Host ""
-Write-Host "Neste computador:      http://localhost:3000" -ForegroundColor Green
-if ($lan) { Write-Host "Outros computadores:   http://$($lan):3000" -ForegroundColor Green }
+Write-Host "Neste computador:      $($scheme)://localhost:3000" -ForegroundColor Green
+if ($lan) { Write-Host "Outros computadores:   $($scheme)://$($lan):3000" -ForegroundColor Green }
 Write-Host ""
-Start-Process "http://localhost:3000"
+Start-Process "$($scheme)://localhost:3000"

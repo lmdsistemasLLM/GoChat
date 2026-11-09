@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useState } from "react";
+import ImageViewer from "./ImageViewer";
 import { useTranslation } from "react-i18next";
 import { Box, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
 import Done from "@mui/icons-material/Done";
@@ -13,7 +14,7 @@ import PhoneMissed from "@mui/icons-material/PhoneMissed";
 import Lock from "@mui/icons-material/LockOutlined";
 import Reply from "@mui/icons-material/Reply";
 import { format } from "date-fns";
-import { toDate } from "../../utils/format";
+import { toDate } from "../../utils/format";
 import { mediaUrl } from "../../services/api";
 
 const Ack = ({ ack }) => {
@@ -54,13 +55,20 @@ const vcardInfo = body => {
 const Media = ({ message }) => {
   const { t } = useTranslation();
   const url = mediaUrl(message.mediaUrl);
+  const [viewerOpen, setViewerOpen] = useState(false);
   switch (message.mediaType) {
     case "image":
     case "sticker":
       return url ? (
-        <Box component="a" href={url} target="_blank" rel="noopener noreferrer" sx={{ display: "block", mb: 0.5 }}>
-          <Box component="img" src={url} alt={message.body || "Imagem"} loading="lazy" sx={{ maxWidth: message.mediaType === "sticker" ? 160 : 300, maxHeight: 320, width: "100%", borderRadius: 1, objectFit: "cover", display: "block" }} />
-        </Box>
+        <>
+          <Box
+            component="button" type="button" onClick={() => setViewerOpen(true)} aria-label="Abrir imagem"
+            sx={{ display: "block", width: "100%", p: 0, mb: 0.5, border: 0, bgcolor: "transparent", cursor: "zoom-in" }}
+          >
+            <Box component="img" src={url} alt={message.body || "Imagem"} loading="lazy" sx={{ maxWidth: message.mediaType === "sticker" ? 160 : 300, maxHeight: 320, width: "100%", borderRadius: 1, objectFit: "cover", display: "block" }} />
+          </Box>
+          <ImageViewer open={viewerOpen} onClose={() => setViewerOpen(false)} src={url} title={message.body || "Imagem"} />
+        </>
       ) : null;
     case "video":
       return url ? <Box component="video" src={url} controls sx={{ maxWidth: 320, width: "100%", borderRadius: 1, mb: 0.5 }} /> : null;

@@ -21,6 +21,15 @@ socket, o modelo de dados e os textos da interface seguem o documento.
 - Dica: crie um atalho do `Iniciar ConnexaChat.cmd` na Área de Trabalho (botão direito › Enviar para ›
   Área de trabalho). Para ligar junto com o Windows, coloque o atalho em `shell:startup` (Win+R).
 
+## HTTPS na rede local
+
+O navegador só libera o microfone em HTTPS ou em localhost. O `Iniciar ConnexaChat.cmd` gera um certificado próprio em `certs/` (fora do git) e, com ele, backend e frontend sobem em HTTPS: use `https://IP-desta-maquina:3000`.
+
+- Na primeira vez em cada computador o navegador avisa que o certificado não é conhecido: **Avançado › Continuar**.
+- Se o IP deste computador mudar: rode `scripts/generate-https-cert.ps1` e reinicie o sistema.
+- Para voltar a HTTP: apague a pasta `certs/` e reinicie.
+- Nunca compartilhe `certs/server.key`.
+
 ## Como rodar (Windows, ambiente local)
 
 O PostgreSQL 17 e o Redis foram instalados em modo portátil em `%USERPROFILE%\ConexaDeps` (ex.: `C:\Users\MEAT HOUSE\ConexaDeps`)

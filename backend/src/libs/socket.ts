@@ -1,4 +1,5 @@
 import { Server as HttpServer } from "http";
+import { Server as HttpsServer } from "https";
 import { Server, Socket } from "socket.io";
 import jwt from "jsonwebtoken";
 import authConfig from "../config/auth.js";
@@ -13,7 +14,7 @@ interface TokenPayload { id: number; profile: string; companyId: number; super: 
 // Um namespace por empresa ("/{companyId}"), como no Whaticket SaaS.
 // Rooms: status de ticket ("open", "pending", "closed", "group"), "notification",
 // uuid do ticket aberto na tela (joinChatBox) e "user-{id}".
-export const initIO = (httpServer: HttpServer): Server => {
+export const initIO = (httpServer: HttpServer | HttpsServer): Server => {
   io = new Server(httpServer, {
     cors: { origin: corsOrigin, credentials: true }
   });

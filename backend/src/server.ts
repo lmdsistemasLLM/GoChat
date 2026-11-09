@@ -1,5 +1,8 @@
 import http from "http";
+import https from "https";
 import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 import app from "./app.js";
 import { env } from "./config/env.js";
 import sequelize from "./database/index.js";
@@ -20,11 +23,19 @@ const start = async (): Promise<void> => {
   await runSeed();
   await migrateSecrets();
 
-  const server = http.createServer(app);
+  // HTTPS quando existe o certificado da rede local (scripts/generate-https-cert.ps1): o navegador só
+  // libera o microfone em conexão segura, e quem acessa pelo IP não está em localhost
+  const certDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "certs");
+  const keyFile = path.join(certDir, "server.key");
+  const certFile = path.join(certDir, "server.crt");
+  const useHttps = fs.existsSync(keyFile) && fs.existsSync(certFile);
+  const server = useHttps
+    ? https.createServer({ key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile) }, app)
+    : http.createServer(app);
   initIO(server);
 
   server.listen(env.port, () => {
-    logger.info(`ConnexaChat backend rodando na porta ${env.port}`);
+    logger.info(`ConnexaChat backend rodando na porta ${env.port} (${useHttps ? "HTTPS" : "HTTP"})`);
   });
 
   await startQueues().catch(err => logger.error({ err }, "Falha ao iniciar filas (Redis está rodando?)"));

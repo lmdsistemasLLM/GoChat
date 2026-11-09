@@ -8,3 +8,6 @@ backend/public/*
 !backend/public/.gitkeep
 backend/sessions/
 *.log
+
+# Certificado HTTPS da rede local (chave privada)
+certs/
