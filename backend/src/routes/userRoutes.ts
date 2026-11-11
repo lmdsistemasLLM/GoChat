@@ -70,6 +70,14 @@ routes.get("/users/:userId", isAuth, async (req, res) => {
   res.json(serializeUser(user));
 });
 
+// Tour de boas-vindas do próprio usuário: { completed: true } marca como visto; false volta a mostrar
+routes.post("/users/me/tour", isAuth, async (req, res) => {
+  const user = await User.findByPk(req.user.id);
+  if (!user) throw new AppError("ERR_NO_USER_FOUND", 404);
+  await user.update({ tourCompletedAt: req.body?.completed === false ? null : new Date() });
+  res.json({ tourCompletedAt: user.tourCompletedAt });
+});
+
 routes.post("/users", isAuth, isAdmin, async (req, res) => {
   const { companyId } = req.user;
   const company = await Company.findByPk(companyId, { include: [{ model: Plan, as: "plan" }] });

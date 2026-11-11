@@ -40,6 +40,7 @@ const Item = ({ to, icon, label, collapsed, badge }) => {
     <ListItemButton
       component={NavLink}
       to={to}
+      data-tour={to}
       selected={active}
       sx={{ borderRadius: 1.5, mx: 1, mb: 0.25, minHeight: 40, "&.Mui-selected": { bgcolor: "action.selected" } }}
     >

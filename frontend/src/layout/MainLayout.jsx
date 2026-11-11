@@ -21,6 +21,8 @@ import { BACKEND_URL } from "../services/api";
 import api from "../services/api";
 import { i18n } from "../translate/i18n";
 import { SHOW_BILLING, SHOW_LANGUAGE } from "../config/features";
+import HelpButton from "../help/HelpButton";
+import OnboardingTour from "../help/OnboardingTour";
 
 const DRAWER = 248;
 const DRAWER_COLLAPSED = 68;
@@ -133,6 +135,7 @@ const MainLayout = ({ children }) => {
               ))}
             </Menu>
 
+            <HelpButton />
             <Tooltip title={mode === "light" ? "Tema escuro" : "Tema claro"}>
               <IconButton onClick={toggle} aria-label="Alternar tema">{mode === "light" ? <DarkMode /> : <LightMode />}</IconButton>
             </Tooltip>
@@ -157,6 +160,7 @@ const MainLayout = ({ children }) => {
         <Box component="main" sx={{ flex: 1, overflow: "auto", minHeight: 0 }}>
           {children}
         </Box>
+        <OnboardingTour />
       </Box>
       {profileOpen && <UserModal open userId={user?.id} onClose={() => setProfileOpen(false)} selfEdit />}
     </Box>

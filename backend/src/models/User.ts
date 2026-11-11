@@ -86,6 +86,9 @@ class User extends Model {
   // LGPD: quando o usuário aceitou a Política de Privacidade (cadastro)
   @Column({ type: DataType.DATE }) privacyAcceptedAt: Date;
 
+  // Tour de boas-vindas: vazio = mostrar no próximo acesso (vale por usuário, em qualquer computador)
+  @Column({ type: DataType.DATE }) tourCompletedAt: Date;
+
   @BeforeSave
   static async hashPassword(instance: User): Promise<void> {
     if (instance.password) {
