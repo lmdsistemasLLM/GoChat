@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc",
+    "test": "tsc && node --test test/",
     "watch": "tsc -w",
     "start": "node dist/server.js",
     "dev": "tsc && node --watch-path=./dist dist/server.js",

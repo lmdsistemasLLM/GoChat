@@ -13,6 +13,7 @@ import { ensureCompanySettings, getSetting } from "../helpers/DefaultSettings.js
 import { emitToCompany } from "../libs/socket.js";
 import { notifySuperAdmins } from "../helpers/CompanyApproval.js";
 import bcrypt from "bcryptjs";
+import { documentoValido, normalizarDocumento } from "../utils/documento.js";
 import {
   BCRYPT_ROUNDS, assertLoginAllowed, assertStrongPassword, clearLoginFailures, registerLoginFailure
 } from "../helpers/Security.js";
@@ -102,34 +103,11 @@ export const logout = async (req: Request, res: Response): Promise<Response> => 
   return res.send();
 };
 
-// Validação de CNPJ/CPF (dígitos verificadores)
-const validDocument = (raw: string): boolean => {
-  const doc = raw.replace(/\D/g, "");
-  if (/^(\d)\1+$/.test(doc)) return false;
-  const calc = (base: string, weights: number[]): number => {
-    const sum = base.split("").reduce((acc, d, i) => acc + Number(d) * weights[i], 0);
-    const rest = sum % 11;
-    return rest < 2 ? 0 : 11 - rest;
-  };
-  if (doc.length === 11) {
-    const d1 = calc(doc.slice(0, 9), [10, 9, 8, 7, 6, 5, 4, 3, 2]);
-    const d2 = calc(doc.slice(0, 10), [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
-    return doc.endsWith(`${d1}${d2}`);
-  }
-  if (doc.length === 14) {
-    const w1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    const d1 = calc(doc.slice(0, 12), w1);
-    const d2 = calc(doc.slice(0, 13), [6, ...w1]);
-    return doc.endsWith(`${d1}${d2}`);
-  }
-  return false;
-};
-
 export const validateCnpj = async (req: Request, res: Response): Promise<Response> => {
   const { document } = req.body ?? {};
-  const valid = validDocument(String(document ?? ""));
+  const valid = documentoValido(document);
   const exists = valid
-    ? await Company.count({ where: { document: String(document).replace(/\D/g, "") } })
+    ? await Company.count({ where: { document: normalizarDocumento(document) } })
     : 0;
   return res.json({ valid, available: valid && exists === 0 });
 };
@@ -158,7 +136,7 @@ export const signup = async (req: Request, res: Response): Promise<Response> => 
   if (await User.count({ where: { email: data.email.toLowerCase() } })) {
     throw new AppError("ERR_DUPLICATED_EMAIL");
   }
-  if (data.document && !validDocument(data.document)) throw new AppError("ERR_INVALID_DOCUMENT");
+  if (data.document && !documentoValido(data.document)) throw new AppError("ERR_INVALID_DOCUMENT");
 
   const plan = data.planId
     ? await Plan.findByPk(data.planId)
@@ -170,7 +148,7 @@ export const signup = async (req: Request, res: Response): Promise<Response> => 
     name: data.companyName,
     email: data.email.toLowerCase(),
     phone: data.phone.replace(/\D/g, ""),
-    document: data.document?.replace(/\D/g, ""),
+    document: data.document ? normalizarDocumento(data.document) : undefined,
     planId: plan.id,
     status: true,
     dueDate: format(addDays(new Date(), trialDays), "yyyy-MM-dd"),
