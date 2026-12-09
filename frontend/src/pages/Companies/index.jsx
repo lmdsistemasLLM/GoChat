@@ -19,6 +19,7 @@ import useDebounce from "../../hooks/useDebounce";
 import useCompanySocket from "../../hooks/useCompanySocket";
 import { dateTime, money } from "../../utils/format";
 import { NO_BILLING_DUE_DATE, SHOW_BILLING } from "../../config/features";
+import { mascaraDocumento, rotuloDocumento } from "../../utils/documento";
 
 const RECURRENCES = ["monthly", "bimonthly", "quarterly", "semester", "yearly"];
 const FLAGS = ["useWhatsapp", "useFacebook", "useInstagram", "useCampaigns", "useSchedules", "useInternalChat", "useExternalApi", "useKanban", "useOpenAi", "useIntegrations"];
@@ -105,7 +106,7 @@ const CompanyDialog = ({ open, onClose, company, plans }) => {
           <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("companyModal.form.email")} value={form.email} onChange={set("email")} disabled={Boolean(company?.id)} /></Grid>
           {!company?.id && <Grid item xs={12} sm={6}><TextField fullWidth size="small" type="password" label={t("companyModal.form.passwordDefault")} value={form.password} onChange={set("password")} helperText="Senha do admin da empresa: 8+ caracteres, letras e números" /></Grid>}
           <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("compaies.table.phone")} value={form.phone ?? ""} onChange={set("phone")} /></Grid>
-          <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={t("compaies.table.document")} value={form.document ?? ""} onChange={set("document")} /></Grid>
+          <Grid item xs={12} sm={6}><TextField fullWidth size="small" label={rotuloDocumento(form.document)} value={mascaraDocumento(form.document)} onChange={e => setForm(f => ({ ...f, document: mascaraDocumento(e.target.value) }))} inputProps={{ maxLength: 18 }} /></Grid>
           {SHOW_BILLING && (<>
           <Grid item xs={12} sm={6}>
             <TextField fullWidth select size="small" label={t("compaies.table.plan")} value={form.planId ?? ""} onChange={set("planId")}>

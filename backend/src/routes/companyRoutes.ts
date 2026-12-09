@@ -12,8 +12,18 @@ import Invoice from "../models/Invoice.js";
 import Announcement from "../models/Announcement.js";
 import { ensureCompanySettings } from "../helpers/DefaultSettings.js";
 import { emitToCompany, getIO } from "../libs/socket.js";
+import { documentoValido, normalizarDocumento } from "../utils/documento.js";
 
 const routes = Router();
+
+// CPF/CNPJ digitado pelo super admin: vazio = sem documento; senão precisa ser válido e é gravado
+// sem pontuação e em maiúsculas (CNPJ alfanumérico). Só valida quando o valor muda.
+const documentoDigitado = (valor: unknown, atual?: string | null): string | null => {
+  const doc = normalizarDocumento(valor);
+  if (!doc) return null;
+  if (doc !== normalizarDocumento(atual) && !documentoValido(doc)) throw new AppError("ERR_INVALID_DOCUMENT");
+  return doc;
+};
 
 const RECURRENCE_MONTHS: Record<string, number> = { monthly: 1, bimonthly: 2, quarterly: 3, semester: 6, yearly: 12 };
 
@@ -72,7 +82,7 @@ routes.post("/companies", isAuth, isSuper, async (req, res) => {
   assertStrongPassword(password);
   if (await User.count({ where: { email: String(email).toLowerCase() } })) throw new AppError("ERR_DUPLICATED_EMAIL");
   const company = await Company.create({
-    name, email, phone, planId, document, status, recurrence: recurrence ?? "monthly",
+    name, email, phone, planId, document: documentoDigitado(document), status, recurrence: recurrence ?? "monthly",
     dueDate: dueDate || format(addMonths(new Date(), 1), "yyyy-MM-dd")
   });
   await ensureCompanySettings(company.id);
@@ -88,6 +98,7 @@ routes.put("/companies/:id", isAuth, isSuper, async (req, res) => {
   const company = await Company.findByPk(Number(req.params.id));
   if (!company) throw new AppError("ERR_NO_COMPANY_FOUND", 404);
   const fields = ["name", "phone", "planId", "document", "status", "dueDate", "recurrence"];
+  if (req.body.document !== undefined) req.body.document = documentoDigitado(req.body.document, company.document);
   await company.update(Object.fromEntries(fields.filter(f => req.body[f] !== undefined).map(f => [f, req.body[f]])));
   emitToCompany(company.id, `company-${company.id}-company`, { action: "update", company });
   res.json(company);

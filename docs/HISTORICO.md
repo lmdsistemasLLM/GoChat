@@ -77,6 +77,17 @@ integração/prompt da conexão → filas). Frontend com reactflow@11.11.4. Não
 inatividade, resposta em voz do Talk.Ai, importação .zip. **Precisa ser juntado ao main e testado** (ver
 CLAUDE.md, seção Branches).
 
+## 8. CPF e CNPJ alfanumérico (09/12)
+
+Adequação ao License Control: o documento da empresa aceita CPF (11 dígitos), CNPJ numérico e CNPJ
+alfanumérico da Receita (14 caracteres, letras A-Z nos 12 primeiros). Funções únicas em
+`backend/src/utils/documento.ts` (`normalizarDocumento`, `documentoValido`, `tipoDocumento`,
+`formatarDocumento`) e `frontend/src/utils/documento.js` (máscara e rótulo CPF/CNPJ). Gravado sem pontuação e
+em maiúsculas; só o que é digitado ou alterado é validado (registros antigos não são recusados). Cadastro
+público e Super Admin › Empresas usam a máscara; no cadastro com CPF o campo da empresa vira "Nome".
+Testes: `npm test` no backend (`node:test`). A integração com o License Control (sincronização de tenants
+com `tipo_documento`) ainda não existe e vai nascer usando essas funções.
+
 ## Pendências
 
 - Reiniciar o sistema na máquina do usuário para ativar HTTPS e a gravação do tour no servidor (o

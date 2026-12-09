@@ -11,6 +11,7 @@ import HourglassTop from "@mui/icons-material/HourglassTop";
 import { openApi } from "../../services/api";
 import toastError from "../../errors/toastError";
 import { AuthShell } from "../Login";
+import { mascaraDocumento, rotuloDocumento } from "../../utils/documento";
 
 const schema = Yup.object({
   companyName: Yup.string().min(2, "Muito curto").required("Obrigatório"),
@@ -104,10 +105,10 @@ const Signup = () => {
           validationSchema={schema}
           onSubmit={submit}
         >
-          {({ isSubmitting }) => (
+          {({ isSubmitting, values }) => (
             <Form noValidate>
               <Stack spacing={1.75}>
-                {field("companyName", t("signup.form.company"))}
+                {field("companyName", rotuloDocumento(values.document) === "CPF" ? "Nome" : t("signup.form.company"))}
                 {field("name", t("signup.form.name"))}
                 {field("email", t("signup.form.email"), { type: "email", autoComplete: "email" })}
                 {field("password", t("signup.form.password"), { type: "password", autoComplete: "new-password", placeholder: "8+ caracteres, letras e números" })}
@@ -122,7 +123,17 @@ const Signup = () => {
                     />
                   )}
                 </Field>
-                {field("document", t("compaies.table.document"))}
+                <Field name="document">
+                  {({ field: f, form, meta }) => (
+                    <TextField
+                      {...f}
+                      onChange={e => form.setFieldValue("document", mascaraDocumento(e.target.value))}
+                      label={rotuloDocumento(f.value)} placeholder="CPF ou CNPJ" fullWidth size="small"
+                      inputProps={{ maxLength: 18, style: { textTransform: "uppercase" } }}
+                      error={meta.touched && Boolean(meta.error)} helperText={meta.touched && meta.error}
+                    />
+                  )}
+                </Field>
                 <Field name="acceptPrivacy">
                   {({ field: f, form, meta }) => (
                     <Box>
